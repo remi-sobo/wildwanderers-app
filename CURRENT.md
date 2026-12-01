@@ -4,6 +4,32 @@ A running log of where the build is. Update it at the end of every work session,
 newest at the top. This is the fast answer to "where are we."
 
 ## Status
+Email messaging and pop-ups in Fitness, on branch feature/email-messaging,
+2026-11-30 (not pushed, not deployed, migrations not applied anywhere):
+Gabe writes, tests, schedules and sends email to the pop-up list or
+clients from Fitness, Email, and sees who opened. One send path
+(src/lib/messaging/sendEmail.ts): it drops anyone unsubscribed at send
+time, sends one copy per address, does nothing on a message already
+sent, and refuses a message with a bracketed blank left in it. New:
+email_unsubscribes and a public /unsubscribe/[token] page (nothing
+stored an unsubscribe before), /api/cron/messages every five minutes
+behind CRON_SECRET, /api/webhooks/resend for delivered, opened and
+bounced. Scheduling is refused 9pm to 8am Pacific. The outbound tables
+are owner read-only; every write goes app-side through the service role.
+Pop-ups moved from /business/popup to /fitness/popup with 301s. The next
+pop-up days are Sunday Dec 6 and Sunday Dec 20 (a data migration; the
+date was never in code). A Dec 6 draft is seeded, start time blank.
+Resend is the only send path (no Google Workspace send). SMS waits on
+Twilio. Before it can go live: apply the three 20261130 migrations, set
+MESSAGES_FROM (a verified-domain sender), WW_REPLY_TO, UNSUBSCRIBE_SECRET,
+CRON_SECRET, RESEND_WEBHOOK_SECRET in Vercel, add the Resend webhook and
+turn on open tracking for the domain, confirm the Vercel plan allows a
+five-minute cron, then run the six done-when checks with
+MESSAGING_TEST_ONLY_TO set. The new screens have not been opened in a
+browser yet. Local SQL tests now need Postgres 16 (brew, PG_BIN and
+LC_ALL=en_US.UTF-8). Next: the exercise library (Phase A of
+WW_Library_Builder_Content_Spec), on its own branch.
+
 Schedule one-day moves, Phase 4b on branch, 2026-10-22: dragging or
 resizing a repeating block moves just that day (schedule_block_overrides),
 with Every week and Undo in the toast. Non-weekly repeats now recur on the
