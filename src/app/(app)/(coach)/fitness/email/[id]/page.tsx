@@ -11,6 +11,7 @@ import {
 import { previewAudience, testModeList } from "@/lib/messaging/sendEmail";
 import { formatInZone } from "@/lib/messaging/zone-time";
 import { MessageComposer } from "@/components/coach/MessageComposer";
+import { RetryFailedButton } from "@/components/coach/RetryFailedButton";
 
 const RECIPIENT_LABEL: Record<RecipientRow["status"], string> = {
   queued: "Waiting",
@@ -72,6 +73,10 @@ export default async function EmailMessagePage({ params }: { params: Promise<{ i
     );
   }
 
+  // Copies that did not send can be tried again. A bounce is the address's
+  // answer, so it is not retried.
+  const notSent = rows.filter((r) => r.status === "failed").length;
+
   const headline =
     message.status === "sending"
       ? "Going out now"
@@ -95,6 +100,8 @@ export default async function EmailMessagePage({ params }: { params: Promise<{ i
           {tally.skipped > 0 ? ` · ${tally.skipped} unsubscribed skipped` : ""}
         </p>
       </section>
+
+      {message.status === "sent" && notSent > 0 ? <RetryFailedButton messageId={message.id} count={notSent} /> : null}
 
       <section className="rounded-2xl border border-[color:var(--border-hair)] bg-card shadow-[var(--shadow-card)]">
         <p className="border-b border-[color:var(--border-hair)] px-5 py-4 text-[12px] font-semibold uppercase tracking-[0.14em] text-bark">

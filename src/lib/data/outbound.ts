@@ -1,7 +1,7 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import type { Audience, CustomContact } from "@/lib/messaging/sendEmail";
+import { emailsForUsers, type Audience, type CustomContact } from "@/lib/messaging/sendEmail";
 
 // Reads for the Email screens under Fitness. Owner-only RLS on the
 // outbound_* tables is the boundary; the pages call requireOwner at the door.
@@ -110,14 +110,16 @@ export async function getPickablePeople(orgId: string): Promise<{ people: Pickab
 
   const clientRows = (clients ?? []) as { id: string; first_name: string; last_name: string; user_id: string | null }[];
   const withLogin = clientRows.filter((c) => c.user_id);
-  const emails = new Map<string, string>();
+  let emails = new Map<string, string>();
   if (withLogin.length > 0) {
     const admin = createAdminClient();
     // Only this org's client logins are kept from the page.
     const { data: orgProfiles } = await admin.from("profiles").select("id").eq("org_id", orgId);
     const inOrg = new Set(((orgProfiles ?? []) as { id: string }[]).map((p) => p.id));
-    const { data } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
-    for (const u of data?.users ?? []) if (u.email && inOrg.has(u.id)) emails.set(u.id, u.email);
+    emails = await emailsForUsers(
+      admin,
+      withLogin.map((c) => c.user_id as string).filter((uid) => inOrg.has(uid)),
+    );
   }
   let clientsWithoutEmail = clientRows.length - withLogin.length;
   for (const c of withLogin) {

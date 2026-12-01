@@ -179,6 +179,22 @@ export async function sendNow(id: string): Promise<SendResult> {
   return { error: res.ok ? null : res.error, sent: res.sent, failed: res.failed, skippedUnsubscribed: res.skippedUnsubscribed };
 }
 
+// For a message that went out with some copies not sent: try those people
+// again, and only those. Nobody new is added and nobody gets it twice.
+export async function retryFailed(id: string): Promise<SendResult> {
+  const none = { sent: 0, failed: 0, skippedUnsubscribed: 0 };
+  const ctx = await ownerContext();
+  if (!ctx) return { error: "You are signed out.", ...none };
+  const admin = createAdminClient();
+  const message = await ownMessage(admin, ctx.orgId, id);
+  if (!message) return { error: "That message was not found.", ...none };
+  if (message.status !== "sent") return { error: "Only a message that has gone out can be tried again.", ...none };
+
+  const res = await sendMessage(id, { actorId: ctx.userId, retryFailed: true });
+  refresh(id);
+  return { error: res.ok ? null : res.error, sent: res.sent, failed: res.failed, skippedUnsubscribed: res.skippedUnsubscribed };
+}
+
 // scheduledFor is an ISO instant. The quiet-hours rule lives in checkSchedule.
 export async function scheduleMessage(id: string, scheduledFor: string): Promise<ActionResult> {
   const ctx = await ownerContext();

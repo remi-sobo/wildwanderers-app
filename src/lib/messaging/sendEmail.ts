@@ -99,15 +99,23 @@ function unsubscribeUrl(config: Config, orgId: string, email: string, messageId:
 
 // ── Audience ────────────────────────────────────────────────
 
+const USERS_PER_PAGE = 1000;
+const MAX_USER_PAGES = 50;
+
 // Auth emails for a set of user ids. listUsers is the supported way to read
-// them with the service role (the Trailhead send does the same).
-async function emailsForUsers(admin: Admin, userIds: string[]): Promise<Map<string, string>> {
+// them with the service role (the Trailhead send does the same). It pages, so
+// this reads every page: a login past the first thousand is not dropped.
+export async function emailsForUsers(admin: Admin, userIds: Iterable<string>): Promise<Map<string, string>> {
   const out = new Map<string, string>();
-  if (userIds.length === 0) return out;
   const wanted = new Set(userIds);
-  const { data } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
-  for (const u of data?.users ?? []) {
-    if (u.email && wanted.has(u.id)) out.set(u.id, u.email);
+  if (wanted.size === 0) return out;
+  for (let page = 1; page <= MAX_USER_PAGES; page += 1) {
+    const { data } = await admin.auth.admin.listUsers({ page, perPage: USERS_PER_PAGE });
+    const users = data?.users ?? [];
+    for (const u of users) {
+      if (u.email && wanted.has(u.id)) out.set(u.id, u.email);
+    }
+    if (users.length < USERS_PER_PAGE || out.size === wanted.size) break;
   }
   return out;
 }
@@ -215,7 +223,10 @@ type MessageRow = {
 
 export async function sendMessage(
   messageId: string,
-  opts: { actorId?: string | null; resumeStale?: boolean } = {},
+  // resumeStale: pick a send back up that died partway (the cron's job).
+  // retryFailed: on a message that went out, try again for only the people
+  // whose copy did not send. Nobody is added and nobody gets it twice.
+  opts: { actorId?: string | null; resumeStale?: boolean; retryFailed?: boolean } = {},
 ): Promise<SendOutcome> {
   const cfg = readConfig();
   if (!cfg.ok) return outcome("failed", cfg.error);
@@ -229,7 +240,8 @@ export async function sendMessage(
     .maybeSingle();
   const message = found as MessageRow | null;
   if (!message) return outcome("failed", "That message was not found.");
-  if (message.status === "sent") return outcome("noop");
+  const retrying = message.status === "sent" && opts.retryFailed === true;
+  if (message.status === "sent" && !retrying) return outcome("noop");
   if (message.channel !== "email") return outcome("failed", "Only email sends today.");
   if (!message.subject.trim() || !message.body.trim()) {
     return outcome("failed", "Add a subject and a message before sending.");
@@ -244,20 +256,41 @@ export async function sendMessage(
   // up only when asked (the cron does, once it has gone stale).
   const nowIso = new Date().toISOString();
   let claim = admin.from("outbound_messages").update({ status: "sending", updated_at: nowIso }).eq("id", messageId);
-  claim =
-    message.status === "sending" && opts.resumeStale
-      ? claim.eq("status", "sending").eq("updated_at", message.updated_at)
+  const resuming = message.status === "sending" && opts.resumeStale === true;
+  claim = resuming
+    ? claim.eq("status", "sending").eq("updated_at", message.updated_at)
+    : retrying
+      ? claim.eq("status", "sent")
       : claim.in("status", ["draft", "scheduled", "failed"]);
   const { data: claimed } = await claim.select("id");
   if (!claimed || claimed.length === 0) return outcome("busy", "This message is already being sent.");
 
-  // Who gets it. Rows already written by an earlier run stay as they are.
-  const plan = await planFor(admin, message.org_id, message.audience, message.custom_contacts, config.testOnlyTo);
-  if (plan.length > 0) {
-    await admin.from("outbound_message_recipients").upsert(
-      plan.map((p) => ({ ...p, org_id: message.org_id, message_id: messageId })),
-      { onConflict: "message_id,email", ignoreDuplicates: true },
-    );
+  // Who gets it. A retry adds nobody: it only works through the rows that
+  // are already there. Otherwise rows written by an earlier run stay as they
+  // are, so nobody who already got it gets it again.
+  if (!retrying) {
+    const plan = await planFor(admin, message.org_id, message.audience, message.custom_contacts, config.testOnlyTo);
+    if (!resuming) {
+      // The audience may have been changed since an earlier attempt. Anyone
+      // still waiting from that attempt who is not in today's audience is
+      // dropped, so the message only reaches the people now picked.
+      const inPlan = new Set(plan.map((p) => p.email));
+      const { data: waiting } = await admin
+        .from("outbound_message_recipients")
+        .select("id, email")
+        .eq("message_id", messageId)
+        .in("status", ["queued", "failed"]);
+      const leftover = ((waiting ?? []) as { id: string; email: string }[]).filter((r) => !inPlan.has(r.email));
+      if (leftover.length > 0) {
+        await admin.from("outbound_message_recipients").delete().in("id", leftover.map((r) => r.id));
+      }
+    }
+    if (plan.length > 0) {
+      await admin.from("outbound_message_recipients").upsert(
+        plan.map((p) => ({ ...p, org_id: message.org_id, message_id: messageId })),
+        { onConflict: "message_id,email", ignoreDuplicates: true },
+      );
+    }
   }
 
   // The unsubscribe check, again, against the rows themselves: someone who
@@ -351,6 +384,9 @@ export async function sendMessage(
         .update({ status: "failed", error: failure, updated_at: at })
         .in("id", chunk.map((r) => r.id));
     }
+    // Still alive. The cron only resumes a send whose row has sat untouched,
+    // so a long run that is still working is never picked up by a second one.
+    await admin.from("outbound_messages").update({ updated_at: at }).eq("id", messageId).eq("status", "sending");
   }
 
   // The message's own status comes from what the rows say happened.
@@ -406,6 +442,10 @@ export async function sendTestEmail(input: {
   const to = normalizeEmail(input.to);
   if (!to) return { ok: false, error: "Your account has no email address to send a test to." };
   if (!input.subject.trim() || !input.body.trim()) return { ok: false, error: "Add a subject and a message first." };
+  // Test mode holds every address off the list, and that includes this one.
+  if (config.testOnlyTo.size > 0 && !config.testOnlyTo.has(to)) {
+    return { ok: false, error: "Test mode is on and your address is not on its list, so nothing was sent." };
+  }
 
   const admin = createAdminClient();
   const { data: gone } = await admin.from("email_unsubscribes").select("id").eq("org_id", input.orgId).eq("email", to).maybeSingle();

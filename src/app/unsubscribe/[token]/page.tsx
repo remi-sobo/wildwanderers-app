@@ -24,8 +24,14 @@ export default async function UnsubscribePage({
 }) {
   const { token: rawToken } = await params;
   const { done, error } = await searchParams;
-  const token = decodeURIComponent(rawToken);
-  const claim = readUnsubscribeToken(token, process.env.UNSUBSCRIBE_SECRET ?? "");
+  // A mangled link decodes to nothing and lands on "This link did not work".
+  let token = "";
+  try {
+    token = decodeURIComponent(rawToken);
+  } catch {
+    token = "";
+  }
+  const claim = token ? readUnsubscribeToken(token, process.env.UNSUBSCRIBE_SECRET ?? "") : null;
 
   let orgName = "Wild Wanderers";
   let already = false;
