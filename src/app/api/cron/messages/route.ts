@@ -1,0 +1,73 @@
+import { createHash, timingSafeEqual } from "node:crypto";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { sendMessage } from "@/lib/messaging/sendEmail";
+
+// Sends scheduled messages that have come due. Vercel Cron calls this every
+// five minutes (vercel.json) with "Authorization: Bearer <CRON_SECRET>", which
+// Vercel adds on its own once CRON_SECRET is set on the project. Without the
+// secret this route does nothing for anyone.
+//
+// It also picks back up a send that died partway: a message left in 'sending'
+// for fifteen minutes is resumed, and only the people not yet sent get it.
+//
+// Responses carry counts only, never a subject, a body or an address.
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const maxDuration = 300;
+
+const MAX_PER_RUN = 5;
+const STALE_MS = 15 * 60_000;
+
+function matches(given: string, expected: string): boolean {
+  const a = createHash("sha256").update(given).digest();
+  const b = createHash("sha256").update(expected).digest();
+  return timingSafeEqual(a, b);
+}
+
+export async function GET(request: Request) {
+  const secret = process.env.CRON_SECRET;
+  if (!secret) return Response.json({ ok: false }, { status: 503 });
+
+  const given = (request.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+  if (!given || !matches(given, secret)) return Response.json({ ok: false }, { status: 401 });
+
+  try {
+    const admin = createAdminClient();
+    const now = Date.now();
+
+    const [{ data: due }, { data: stale }] = await Promise.all([
+      admin
+        .from("outbound_messages")
+        .select("id")
+        .eq("status", "scheduled")
+        .lte("scheduled_for", new Date(now).toISOString())
+        .order("scheduled_for", { ascending: true })
+        .limit(MAX_PER_RUN),
+      admin
+        .from("outbound_messages")
+        .select("id")
+        .eq("status", "sending")
+        .lt("updated_at", new Date(now - STALE_MS).toISOString())
+        .limit(MAX_PER_RUN),
+    ]);
+
+    let sent = 0;
+    let failed = 0;
+    for (const row of (due ?? []) as { id: string }[]) {
+      const res = await sendMessage(row.id);
+      if (res.result === "sent") sent += 1;
+      else if (res.result === "failed") failed += 1;
+    }
+    for (const row of (stale ?? []) as { id: string }[]) {
+      const res = await sendMessage(row.id, { resumeStale: true });
+      if (res.result === "sent") sent += 1;
+      else if (res.result === "failed") failed += 1;
+    }
+
+    return Response.json({ ok: true, sent, failed });
+  } catch {
+    console.error("[cron/messages] run failed");
+    return Response.json({ ok: false }, { status: 500 });
+  }
+}

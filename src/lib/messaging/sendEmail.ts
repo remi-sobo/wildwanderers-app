@@ -1,0 +1,441 @@
+import "server-only";
+import { createHash } from "node:crypto";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { auditLog } from "@/lib/audit/log";
+import { renderEmail } from "@/lib/messaging/render";
+import { signUnsubscribeToken } from "@/lib/messaging/unsubscribe-token";
+import {
+  countPlan,
+  normalizeEmail,
+  parseAllowlist,
+  planRecipients,
+  TEST_MODE_HOLD,
+  type AudienceCount,
+  type Contact,
+  type PlannedRecipient,
+} from "@/lib/messaging/recipients";
+
+// The single chokepoint for every outbound message email. Nothing else in the
+// app sends a message: the composer, the scheduler and the test button all
+// come through here, so these rules hold everywhere at once.
+//
+//   * Anyone unsubscribed is dropped here, at send time, whatever the UI
+//     showed when the message was written.
+//   * One copy per address. The recipients table's unique (message_id, email)
+//     backs this up in the database.
+//   * A message already sent does nothing when run again.
+//   * Every email carries the footer and the recipient's own unsubscribe link.
+//   * Test mode (MESSAGING_TEST_ONLY_TO) holds back every address not listed.
+//
+// Callers check who is asking (owner, or the cron secret) before calling.
+// This module uses the service role and trusts its caller.
+//
+// Env (server only, never logged):
+//   RESEND_API_KEY          required to send
+//   MESSAGES_FROM           the verified sender, e.g. "Name <hello@domain>".
+//                           Falls back to LIBRARY_FROM. Resend's shared test
+//                           sender (resend.dev) is refused.
+//   WW_REPLY_TO             optional Reply-To, so replies reach a real inbox
+//   UNSUBSCRIBE_SECRET      signs the unsubscribe links
+//   MESSAGING_TEST_ONLY_TO  optional comma list; when set, only these
+//                           addresses are ever sent to
+//   NEXT_PUBLIC_APP_URL, NEXT_PUBLIC_MARKETING_URL
+
+type Admin = ReturnType<typeof createAdminClient>;
+
+const BATCH_LIMIT = 100;
+const DEFAULT_APP_URL = "https://app.wildwanderers.life";
+const DEFAULT_SITE_URL = "https://wildwanderers.life";
+const SENT_STATUSES = ["sent", "delivered", "opened"];
+
+export type Audience = "popup_list" | "clients" | "custom";
+export type CustomContact = { type: "subscriber" | "client"; id: string };
+
+type Config = {
+  apiKey: string;
+  from: string;
+  replyTo: string | null;
+  unsubscribeSecret: string;
+  appUrl: string;
+  siteUrl: string;
+  testOnlyTo: Set<string>;
+};
+
+function readConfig(): { ok: true; config: Config } | { ok: false; error: string } {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) return { ok: false, error: "Email is not set up yet. Add the Resend key to send." };
+  const from = process.env.MESSAGES_FROM || process.env.LIBRARY_FROM || "";
+  if (!from || /resend\.dev/i.test(from)) {
+    return { ok: false, error: "No verified sender is set yet. Set MESSAGES_FROM to an address on the verified domain." };
+  }
+  const unsubscribeSecret = process.env.UNSUBSCRIBE_SECRET;
+  if (!unsubscribeSecret) {
+    return { ok: false, error: "The unsubscribe link is not set up yet. Add UNSUBSCRIBE_SECRET to send." };
+  }
+  return {
+    ok: true,
+    config: {
+      apiKey,
+      from,
+      replyTo: process.env.WW_REPLY_TO || null,
+      unsubscribeSecret,
+      appUrl: (process.env.NEXT_PUBLIC_APP_URL || DEFAULT_APP_URL).replace(/\/$/, ""),
+      siteUrl: (process.env.NEXT_PUBLIC_MARKETING_URL || DEFAULT_SITE_URL).replace(/\/$/, ""),
+      testOnlyTo: parseAllowlist(process.env.MESSAGING_TEST_ONLY_TO),
+    },
+  };
+}
+
+// Whether test mode is on, for the composer to say so plainly.
+export function testModeList(): string[] {
+  return Array.from(parseAllowlist(process.env.MESSAGING_TEST_ONLY_TO));
+}
+
+function unsubscribeUrl(config: Config, orgId: string, email: string, messageId: string | null): string {
+  return `${config.appUrl}/unsubscribe/${signUnsubscribeToken({ orgId, email, messageId }, config.unsubscribeSecret)}`;
+}
+
+// ── Audience ────────────────────────────────────────────────
+
+// Auth emails for a set of user ids. listUsers is the supported way to read
+// them with the service role (the Trailhead send does the same).
+async function emailsForUsers(admin: Admin, userIds: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  if (userIds.length === 0) return out;
+  const wanted = new Set(userIds);
+  const { data } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+  for (const u of data?.users ?? []) {
+    if (u.email && wanted.has(u.id)) out.set(u.id, u.email);
+  }
+  return out;
+}
+
+async function clientContacts(admin: Admin, orgId: string, onlyIds: string[] | null): Promise<Contact[]> {
+  let query = admin.from("clients").select("id, user_id").eq("org_id", orgId).eq("status", "active").not("user_id", "is", null);
+  if (onlyIds) query = query.in("id", onlyIds);
+  const { data } = await query;
+  const rows = (data ?? []) as { id: string; user_id: string }[];
+  const emails = await emailsForUsers(admin, rows.map((r) => r.user_id));
+  return rows.flatMap((r) => {
+    const email = emails.get(r.user_id);
+    return email ? [{ type: "client" as const, id: r.id, email }] : [];
+  });
+}
+
+async function subscriberContacts(admin: Admin, orgId: string, onlyIds: string[] | null): Promise<Contact[]> {
+  let query = admin.from("library_subscribers").select("id, email").eq("org_id", orgId);
+  // The pop-up list is everyone who signed up through the pop-up door.
+  query = onlyIds ? query.in("id", onlyIds) : query.eq("source", "saturday");
+  const { data } = await query;
+  return ((data ?? []) as { id: string; email: string }[]).map((s) => ({ type: "subscriber", id: s.id, email: s.email }));
+}
+
+// An audience, resolved to real contacts in this org. Emails only: no names
+// and no health details ever enter a mass email.
+export async function resolveAudience(
+  admin: Admin,
+  orgId: string,
+  audience: Audience,
+  custom: CustomContact[],
+): Promise<Contact[]> {
+  if (audience === "popup_list") return subscriberContacts(admin, orgId, null);
+  if (audience === "clients") return clientContacts(admin, orgId, null);
+  const picks = Array.isArray(custom) ? custom : [];
+  const subIds = picks.filter((p) => p?.type === "subscriber" && typeof p.id === "string").map((p) => p.id);
+  const clientIds = picks.filter((p) => p?.type === "client" && typeof p.id === "string").map((p) => p.id);
+  const [subs, clients] = await Promise.all([
+    subIds.length ? subscriberContacts(admin, orgId, subIds) : Promise.resolve([]),
+    clientIds.length ? clientContacts(admin, orgId, clientIds) : Promise.resolve([]),
+  ]);
+  return [...subs, ...clients];
+}
+
+async function unsubscribedEmails(admin: Admin, orgId: string): Promise<string[]> {
+  const { data } = await admin.from("email_unsubscribes").select("email").eq("org_id", orgId);
+  return ((data ?? []) as { email: string }[]).map((r) => r.email);
+}
+
+async function planFor(
+  admin: Admin,
+  orgId: string,
+  audience: Audience,
+  custom: CustomContact[],
+  testOnlyTo: Set<string>,
+): Promise<PlannedRecipient[]> {
+  const [contacts, gone] = await Promise.all([
+    resolveAudience(admin, orgId, audience, custom),
+    unsubscribedEmails(admin, orgId),
+  ]);
+  return planRecipients(contacts, gone, testOnlyTo);
+}
+
+// The composer's live count, from the same rules the send uses.
+export async function previewAudience(orgId: string, audience: Audience, custom: CustomContact[]): Promise<AudienceCount> {
+  const admin = createAdminClient();
+  return countPlan(await planFor(admin, orgId, audience, custom, parseAllowlist(process.env.MESSAGING_TEST_ONLY_TO)));
+}
+
+// ── Send ────────────────────────────────────────────────────
+
+export type SendOutcome = {
+  ok: boolean;
+  // sent: went out (maybe with failures). failed: nothing went out.
+  // noop: already sent, nothing done. busy: another run has it.
+  result: "sent" | "failed" | "noop" | "busy";
+  sent: number;
+  failed: number;
+  skippedUnsubscribed: number;
+  error: string | null;
+};
+
+const outcome = (result: SendOutcome["result"], error: string | null = null, counts?: Partial<SendOutcome>): SendOutcome => ({
+  ok: result === "sent" || result === "noop",
+  result,
+  sent: 0,
+  failed: 0,
+  skippedUnsubscribed: 0,
+  error,
+  ...counts,
+});
+
+type MessageRow = {
+  id: string;
+  org_id: string;
+  channel: string;
+  audience: Audience;
+  custom_contacts: CustomContact[];
+  subject: string;
+  body: string;
+  status: string;
+  sent_at: string | null;
+  updated_at: string;
+};
+
+export async function sendMessage(
+  messageId: string,
+  opts: { actorId?: string | null; resumeStale?: boolean } = {},
+): Promise<SendOutcome> {
+  const cfg = readConfig();
+  if (!cfg.ok) return outcome("failed", cfg.error);
+  const config = cfg.config;
+  const admin = createAdminClient();
+
+  const { data: found } = await admin
+    .from("outbound_messages")
+    .select("id, org_id, channel, audience, custom_contacts, subject, body, status, sent_at, updated_at")
+    .eq("id", messageId)
+    .maybeSingle();
+  const message = found as MessageRow | null;
+  if (!message) return outcome("failed", "That message was not found.");
+  if (message.status === "sent") return outcome("noop");
+  if (message.channel !== "email") return outcome("failed", "Only email sends today.");
+  if (!message.subject.trim() || !message.body.trim()) {
+    return outcome("failed", "Add a subject and a message before sending.");
+  }
+
+  // Claim it. Whoever moves the row to 'sending' first sends; a racing run
+  // finds nothing to claim and stops. A run that died mid-send is picked back
+  // up only when asked (the cron does, once it has gone stale).
+  const nowIso = new Date().toISOString();
+  let claim = admin.from("outbound_messages").update({ status: "sending", updated_at: nowIso }).eq("id", messageId);
+  claim =
+    message.status === "sending" && opts.resumeStale
+      ? claim.eq("status", "sending").eq("updated_at", message.updated_at)
+      : claim.in("status", ["draft", "scheduled", "failed"]);
+  const { data: claimed } = await claim.select("id");
+  if (!claimed || claimed.length === 0) return outcome("busy", "This message is already being sent.");
+
+  // Who gets it. Rows already written by an earlier run stay as they are.
+  const plan = await planFor(admin, message.org_id, message.audience, message.custom_contacts, config.testOnlyTo);
+  if (plan.length > 0) {
+    await admin.from("outbound_message_recipients").upsert(
+      plan.map((p) => ({ ...p, org_id: message.org_id, message_id: messageId })),
+      { onConflict: "message_id,email", ignoreDuplicates: true },
+    );
+  }
+
+  // The unsubscribe check, again, against the rows themselves: someone who
+  // unsubscribed after an earlier attempt is skipped on this one.
+  const gone = await unsubscribedEmails(admin, message.org_id);
+  if (gone.length > 0) {
+    await admin
+      .from("outbound_message_recipients")
+      .update({ status: "skipped_unsubscribed", error: null, updated_at: nowIso })
+      .eq("message_id", messageId)
+      .in("status", ["queued", "failed"])
+      .in("email", gone);
+  }
+
+  const { data: pendingRows } = await admin
+    .from("outbound_message_recipients")
+    .select("id, email, status")
+    .eq("message_id", messageId)
+    .in("status", ["queued", "failed"]);
+  let pending = (pendingRows ?? []) as { id: string; email: string; status: string }[];
+
+  // Test mode holds everyone off the list, including rows from an earlier run.
+  if (config.testOnlyTo.size > 0) {
+    const held = pending.filter((r) => !config.testOnlyTo.has(r.email));
+    if (held.length > 0) {
+      await admin
+        .from("outbound_message_recipients")
+        .update({ status: "failed", error: TEST_MODE_HOLD, updated_at: nowIso })
+        .in("id", held.map((r) => r.id));
+    }
+    pending = pending.filter((r) => config.testOnlyTo.has(r.email));
+  }
+
+  for (let i = 0; i < pending.length; i += BATCH_LIMIT) {
+    const chunk = pending.slice(i, i + BATCH_LIMIT);
+    const payload = chunk.map((r) => {
+      const unsub = unsubscribeUrl(config, message.org_id, r.email, messageId);
+      const { html, text } = renderEmail({ body: message.body, unsubscribeUrl: unsub, siteUrl: config.siteUrl });
+      return {
+        from: config.from,
+        to: [r.email],
+        ...(config.replyTo ? { reply_to: config.replyTo } : {}),
+        subject: message.subject,
+        html,
+        text,
+        headers: { "List-Unsubscribe": `<${unsub}>` },
+      };
+    });
+    // The same message to the same addresses carries the same key, so a run
+    // that died after Resend accepted a batch cannot send that batch twice.
+    const key = createHash("sha256").update(`${messageId}:${chunk.map((r) => r.email).join(",")}`).digest("hex");
+
+    let ids: (string | null)[] | null = null;
+    let failure = "The send did not go through.";
+    try {
+      const res = await fetch("https://api.resend.com/emails/batch", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${config.apiKey}`,
+          "Content-Type": "application/json",
+          "Idempotency-Key": `message-${key}`,
+        },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        const json = (await res.json().catch(() => null)) as { data?: { id?: string }[] } | null;
+        ids = chunk.map((_, n) => json?.data?.[n]?.id ?? null);
+      } else {
+        failure = `Resend responded ${res.status}.`;
+        // Status only. Never the body: it can echo recipient addresses.
+        console.error("[messaging/sendEmail] batch failed", res.status);
+      }
+    } catch {
+      console.error("[messaging/sendEmail] batch threw");
+    }
+
+    const at = new Date().toISOString();
+    if (ids) {
+      const sentIds = ids;
+      await Promise.all(
+        chunk.map((r, n) =>
+          admin
+            .from("outbound_message_recipients")
+            .update({ status: "sent", provider_id: sentIds[n], error: null, updated_at: at })
+            .eq("id", r.id),
+        ),
+      );
+    } else {
+      await admin
+        .from("outbound_message_recipients")
+        .update({ status: "failed", error: failure, updated_at: at })
+        .in("id", chunk.map((r) => r.id));
+    }
+  }
+
+  // The message's own status comes from what the rows say happened.
+  const { data: finalRows } = await admin.from("outbound_message_recipients").select("status").eq("message_id", messageId);
+  const statuses = ((finalRows ?? []) as { status: string }[]).map((r) => r.status);
+  const sent = statuses.filter((s) => SENT_STATUSES.includes(s)).length;
+  const failed = statuses.filter((s) => s === "failed" || s === "bounced").length;
+  const skippedUnsubscribed = statuses.filter((s) => s === "skipped_unsubscribed").length;
+  const doneAt = new Date().toISOString();
+
+  await admin
+    .from("outbound_messages")
+    .update(
+      sent > 0
+        ? { status: "sent", sent_at: message.sent_at ?? doneAt, recipient_count: sent, updated_at: doneAt }
+        : { status: "failed", recipient_count: 0, updated_at: doneAt },
+    )
+    .eq("id", messageId);
+
+  await auditLog({
+    actorId: opts.actorId ?? null,
+    orgId: message.org_id,
+    action: "messages.send",
+    entityTable: "outbound_messages",
+    entityId: messageId,
+    metadata: { sent, failed, skipped_unsubscribed: skippedUnsubscribed, test_mode: config.testOnlyTo.size > 0 },
+  });
+
+  const counts = { sent, failed, skippedUnsubscribed };
+  if (sent === 0) {
+    return outcome("failed", statuses.length === 0 ? "There is no one to send this to yet." : "Nothing went out. Check each person's status.", counts);
+  }
+  return outcome("sent", null, counts);
+}
+
+// ── Send test to me ─────────────────────────────────────────
+
+export type TestOutcome = { ok: boolean; error: string | null };
+
+// One copy, to one address, of exactly what the list would get. It is not
+// recorded as a recipient and does not change the message. The unsubscribed
+// rule still holds: an address that asked to stop gets nothing, test or not.
+export async function sendTestEmail(input: {
+  orgId: string;
+  to: string;
+  subject: string;
+  body: string;
+  actorId?: string | null;
+}): Promise<TestOutcome> {
+  const cfg = readConfig();
+  if (!cfg.ok) return { ok: false, error: cfg.error };
+  const config = cfg.config;
+  const to = normalizeEmail(input.to);
+  if (!to) return { ok: false, error: "Your account has no email address to send a test to." };
+  if (!input.subject.trim() || !input.body.trim()) return { ok: false, error: "Add a subject and a message first." };
+
+  const admin = createAdminClient();
+  const { data: gone } = await admin.from("email_unsubscribes").select("id").eq("org_id", input.orgId).eq("email", to).maybeSingle();
+  if (gone) return { ok: false, error: "That address has unsubscribed, so nothing was sent to it." };
+
+  const unsub = unsubscribeUrl(config, input.orgId, to, null);
+  const { html, text } = renderEmail({ body: input.body, unsubscribeUrl: unsub, siteUrl: config.siteUrl });
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${config.apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from: config.from,
+        to: [to],
+        ...(config.replyTo ? { reply_to: config.replyTo } : {}),
+        subject: `[Test] ${input.subject}`,
+        html,
+        text,
+        headers: { "List-Unsubscribe": `<${unsub}>` },
+      }),
+    });
+    if (!res.ok) {
+      console.error("[messaging/sendEmail] test send failed", res.status);
+      return { ok: false, error: `The test did not go through (Resend responded ${res.status}).` };
+    }
+  } catch {
+    console.error("[messaging/sendEmail] test send threw");
+    return { ok: false, error: "The test did not go through. Try again." };
+  }
+
+  await auditLog({
+    actorId: input.actorId ?? null,
+    orgId: input.orgId,
+    action: "messages.send_test",
+    entityTable: "outbound_messages",
+    metadata: {},
+  });
+  return { ok: true, error: null };
+}
