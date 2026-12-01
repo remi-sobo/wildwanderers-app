@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Dumbbell, Mail, Settings2 } from "lucide-react";
+import { Dumbbell, Mail, Settings2, Tent } from "lucide-react";
 import { getSessionProfile } from "@/lib/auth/get-profile";
 import { getClients, clientName } from "@/lib/data/clients";
 import { getClientWellness } from "@/lib/data/coach-fitness";
@@ -13,16 +13,22 @@ export default async function FitnessPage({
 }) {
   const { c } = await searchParams;
   const clients = await getClients();
-  // Email holds recipient addresses, so only the owner gets the way in.
+  // Pop-ups and Email hold guest and recipient details, so only the owner
+  // gets the way in.
   const isOwner = (await getSessionProfile())?.profile?.role === "owner";
+  const ownerLink =
+    "inline-flex items-center gap-1.5 rounded-full border border-[color:var(--border-strong)] px-4 py-2 text-[13px] font-semibold text-forest transition-colors hover:bg-inset max-md:min-h-[44px]";
   const emailLink = isOwner ? (
-    <Link
-      href="/fitness/email"
-      className="inline-flex items-center gap-1.5 rounded-full border border-[color:var(--border-strong)] px-4 py-2 text-[13px] font-semibold text-forest transition-colors hover:bg-inset max-md:min-h-[44px]"
-    >
-      <Mail size={15} aria-hidden="true" />
-      Email
-    </Link>
+    <>
+      <Link href="/fitness/popup" className={ownerLink}>
+        <Tent size={15} aria-hidden="true" />
+        Pop-ups
+      </Link>
+      <Link href="/fitness/email" className={ownerLink}>
+        <Mail size={15} aria-hidden="true" />
+        Email
+      </Link>
+    </>
   ) : null;
 
   if (clients.length === 0) {

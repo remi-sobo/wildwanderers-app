@@ -1,31 +1,44 @@
 import Link from "next/link";
+import { ChevronLeft } from "lucide-react";
+import { requireOwner } from "@/lib/auth/require-owner";
 import { getSubscribers, type SubscriberSource } from "@/lib/data/business";
 import { getPopupDays } from "@/lib/data/popup";
 import { PopupDaysPanel } from "@/components/coach/PopupDaysPanel";
 
 const LISTS: { source: SubscriberSource; label: string; href: string; noun: string }[] = [
-  { source: "saturday", label: "Pop-up list", href: "/business/popup", noun: "on the pop-up list" },
-  { source: "trailhead", label: "Library list", href: "/business/popup?list=library", noun: "on the library list" },
+  { source: "saturday", label: "Pop-up list", href: "/fitness/popup", noun: "on the pop-up list" },
+  { source: "trailhead", label: "Library list", href: "/fitness/popup?list=library", noun: "on the library list" },
 ];
 
 const TABS = [
-  { key: "popup", label: "Pop-up list", href: "/business/popup" },
-  { key: "library", label: "Library list", href: "/business/popup?list=library" },
-  { key: "days", label: "Pop-up days", href: "/business/popup?list=days" },
+  { key: "popup", label: "Pop-up list", href: "/fitness/popup" },
+  { key: "library", label: "Library list", href: "/fitness/popup?list=library" },
+  { key: "days", label: "Pop-up days", href: "/fitness/popup?list=days" },
 ];
 
-// The pop-up list. Who signed up at the Saturday pop-up, newest first, with
+// Pop-ups, under Fitness. Who signed up for the pop-up, newest first, with
 // the library signups one tab over, and the pop-up days (roll call) beside
-// them. The lists are read-only; the roll is taken on a day's page.
+// them. The lists are read-only; the roll is taken on a day's page. Owner
+// only: the page checks at the door, and owner RLS is the real boundary.
 export default async function PopupListPage({
   searchParams,
 }: {
   searchParams: Promise<{ list?: string }>;
 }) {
+  await requireOwner();
   const { list } = await searchParams;
   const tab = list === "library" || list === "days" ? list : "popup";
 
   const tabs = (
+    <>
+      <Link href="/fitness" className="inline-flex min-h-11 items-center gap-1.5 self-start text-[13.5px] font-semibold text-forest">
+        <ChevronLeft size={16} aria-hidden="true" />
+        Fitness
+      </Link>
+      <div>
+        <p className="eyebrow text-bark">Fitness</p>
+        <h1 className="mt-1 font-[family-name:var(--font-display)] text-[26px] leading-tight text-forest-deep">Pop-ups</h1>
+      </div>
     <div className="flex gap-1.5 overflow-x-auto">
       {TABS.map((l) => {
         const active = l.key === tab;
@@ -42,6 +55,7 @@ export default async function PopupListPage({
         );
       })}
     </div>
+    </>
   );
 
   if (tab === "days") {

@@ -25,8 +25,8 @@ async function ownerContext() {
 }
 
 function refresh(dayId?: string) {
-  revalidatePath("/business/popup");
-  if (dayId) revalidatePath(`/business/popup/${dayId}`);
+  revalidatePath("/fitness/popup");
+  if (dayId) revalidatePath(`/fitness/popup/${dayId}`);
 }
 
 export async function createPopupDay(input: {

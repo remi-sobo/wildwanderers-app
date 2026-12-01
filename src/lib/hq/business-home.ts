@@ -43,7 +43,7 @@ export const MODULES: Record<ModuleKey, HqModule> = {
   clients: { key: "clients", label: "Clients", href: "/program", hint: "Profiles, plans, check-ins", icon: Users },
   boys: { key: "boys", label: "Dads & Kids", href: "/boys", hint: "The boys program", icon: Backpack },
   fitness: { key: "fitness", label: "Fitness", href: "/fitness", hint: "Wellness, assessments, movements", icon: Activity },
-  popup: { key: "popup", label: "Pop-up days", href: "/business/popup", hint: "Roll call, walk-ups, waivers", icon: Tent },
+  popup: { key: "popup", label: "Pop-up days", href: "/fitness/popup", hint: "Roll call, walk-ups, waivers", icon: Tent },
   leads: { key: "leads", label: "Leads", href: "/business/pipeline", hint: "Follow-ups and pipeline", icon: GitBranch },
   numbers: { key: "numbers", label: "Numbers", href: "/business/numbers", hint: "Revenue, clients, targets", icon: ChartColumn },
   library: { key: "library", label: "Trailhead Library", href: "/library", hint: "Posts and the weekly challenge", icon: BookOpen },

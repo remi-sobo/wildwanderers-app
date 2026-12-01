@@ -69,7 +69,7 @@ export function PopupDaysPanel({ days }: { days: PopupDay[] }) {
             {next.location ? ` · ${next.location}` : ""}
           </p>
           <Link
-            href={`/business/popup/${next.id}`}
+            href={`/fitness/popup/${next.id}`}
             className="mt-4 inline-flex h-14 w-full items-center justify-center gap-2 rounded-full bg-amber text-[16px] font-semibold text-[#23170c] transition-colors hover:bg-amber-deep"
           >
             <ClipboardCheck size={20} strokeWidth={2} aria-hidden="true" />
@@ -91,7 +91,7 @@ export function PopupDaysPanel({ days }: { days: PopupDay[] }) {
               return (
                 <li key={d.id}>
                   <Link
-                    href={`/business/popup/${d.id}`}
+                    href={`/fitness/popup/${d.id}`}
                     className="flex min-h-[56px] items-center justify-between gap-3 px-5 py-3 hover:bg-inset"
                   >
                     <span className="min-w-0">

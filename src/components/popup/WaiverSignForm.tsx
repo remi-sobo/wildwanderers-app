@@ -91,7 +91,7 @@ export function WaiverSignForm({ token, title, body }: { token: string; title: s
         <p className="mt-2 text-[15px] text-[color:var(--color-text)]">
           {done.here
             ? "Gabe can see you're here. Go find a spot."
-            : "Your waiver is on file for the season. See you Saturday."}
+            : "Your waiver is on file for the season. See you at the pop-up."}
         </p>
         <button
           type="button"
@@ -219,7 +219,7 @@ export function WaiverSignForm({ token, title, body }: { token: string; title: s
         <label className="flex min-h-12 items-start gap-3 text-[15px] text-ink">
           <input type="checkbox" className="mt-1 h-5 w-5 accent-[color:var(--color-forest)]" checked={f.joinList}
             onChange={(e) => set("joinList", e.target.checked)} />
-          <span>Email me the date and spot before each Saturday.</span>
+          <span>Email me the date and spot before each pop-up.</span>
         </label>
 
         {/* Honeypot: hidden from people, tempting to bots. */}

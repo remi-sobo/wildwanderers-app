@@ -240,7 +240,7 @@ export function RollCall({ data }: { data: RollCallData }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <Link href="/business/popup?list=days" className="inline-flex min-h-11 items-center gap-1.5 self-start text-[13.5px] font-semibold text-forest">
+      <Link href="/fitness/popup?list=days" className="inline-flex min-h-11 items-center gap-1.5 self-start text-[13.5px] font-semibold text-forest">
         <ArrowLeft size={16} aria-hidden="true" /> Pop-up days
       </Link>
 
