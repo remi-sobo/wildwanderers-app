@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Dumbbell, Settings2 } from "lucide-react";
+import { Dumbbell, Mail, Settings2 } from "lucide-react";
+import { getSessionProfile } from "@/lib/auth/get-profile";
 import { getClients, clientName } from "@/lib/data/clients";
 import { getClientWellness } from "@/lib/data/coach-fitness";
 import { ClientWellnessDashboard } from "@/components/coach/ClientWellnessDashboard";
@@ -12,6 +13,17 @@ export default async function FitnessPage({
 }) {
   const { c } = await searchParams;
   const clients = await getClients();
+  // Email holds recipient addresses, so only the owner gets the way in.
+  const isOwner = (await getSessionProfile())?.profile?.role === "owner";
+  const emailLink = isOwner ? (
+    <Link
+      href="/fitness/email"
+      className="inline-flex items-center gap-1.5 rounded-full border border-[color:var(--border-strong)] px-4 py-2 text-[13px] font-semibold text-forest transition-colors hover:bg-inset max-md:min-h-[44px]"
+    >
+      <Mail size={15} aria-hidden="true" />
+      Email
+    </Link>
+  ) : null;
 
   if (clients.length === 0) {
     return (
@@ -28,6 +40,7 @@ export default async function FitnessPage({
           <Dumbbell size={15} aria-hidden="true" />
           Build your movement library
         </Link>
+        {emailLink}
       </div>
     );
   }
@@ -59,6 +72,7 @@ export default async function FitnessPage({
             <Settings2 size={15} aria-hidden="true" />
             Assessment tests
           </Link>
+          {emailLink}
         </div>
       </div>
 

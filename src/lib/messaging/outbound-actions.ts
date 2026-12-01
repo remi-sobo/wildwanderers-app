@@ -1,0 +1,222 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getSessionProfile } from "@/lib/auth/get-profile";
+import { checkSchedule } from "@/lib/messaging/quiet-hours";
+import { findPlaceholder } from "@/lib/messaging/zone-time";
+import type { AudienceCount } from "@/lib/messaging/recipients";
+import {
+  previewAudience,
+  sendMessage,
+  sendTestEmail,
+  type Audience,
+  type CustomContact,
+} from "@/lib/messaging/sendEmail";
+
+// The Email composer's write path. Every action re-checks the owner (a hidden
+// button is not a permission) and confirms the message is in the owner's own
+// org before touching it. No app role can write these tables, so the writes
+// go through the service role here, and the send itself only ever happens
+// inside sendEmail.ts.
+
+export type ActionResult = { error: string | null };
+
+const AUDIENCES: Audience[] = ["popup_list", "clients", "custom"];
+const EDITABLE = ["draft", "scheduled", "failed"];
+const MAX_SUBJECT = 200;
+const MAX_BODY = 20_000;
+const MAX_PICKS = 500;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function ownerContext() {
+  const session = await getSessionProfile();
+  if (!session?.profile || session.profile.role !== "owner" || !session.profile.org_id) return null;
+  return { userId: session.userId, email: session.email, orgId: session.profile.org_id };
+}
+
+function cleanPicks(raw: unknown): CustomContact[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: CustomContact[] = [];
+  for (const p of raw.slice(0, MAX_PICKS)) {
+    const type = (p as CustomContact)?.type;
+    const id = (p as CustomContact)?.id;
+    if ((type !== "subscriber" && type !== "client") || typeof id !== "string" || !UUID_RE.test(id)) continue;
+    const key = `${type}:${id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ type, id });
+  }
+  return out;
+}
+
+type Admin = ReturnType<typeof createAdminClient>;
+
+// The message, only if it is in this owner's org.
+async function ownMessage(admin: Admin, orgId: string, id: string) {
+  if (!UUID_RE.test(id)) return null;
+  const { data } = await admin
+    .from("outbound_messages")
+    .select("id, status, subject, body")
+    .eq("id", id)
+    .eq("org_id", orgId)
+    .maybeSingle();
+  return data as { id: string; status: string; subject: string; body: string } | null;
+}
+
+function refresh(id?: string) {
+  revalidatePath("/fitness/email");
+  if (id) revalidatePath(`/fitness/email/${id}`);
+}
+
+export async function createDraft(): Promise<{ id: string | null; error: string | null }> {
+  const ctx = await ownerContext();
+  if (!ctx) return { id: null, error: "You are signed out." };
+  const admin = createAdminClient();
+  const { data, error } = await admin
+    .from("outbound_messages")
+    .insert({ org_id: ctx.orgId, audience: "popup_list", created_by: ctx.userId })
+    .select("id")
+    .single();
+  if (error || !data) return { id: null, error: "A new message did not start. Try again." };
+  refresh();
+  return { id: (data as { id: string }).id, error: null };
+}
+
+export type DraftInput = { audience: Audience; picks: CustomContact[]; subject: string; body: string };
+
+export async function saveDraft(id: string, input: DraftInput): Promise<ActionResult> {
+  const ctx = await ownerContext();
+  if (!ctx) return { error: "You are signed out." };
+  if (!AUDIENCES.includes(input.audience)) return { error: "Pick who this goes to." };
+  const subject = String(input.subject ?? "").trim();
+  const body = String(input.body ?? "").replace(/\r\n?/g, "\n");
+  if (subject.length > MAX_SUBJECT) return { error: "That subject is too long." };
+  if (body.length > MAX_BODY) return { error: "That message is too long." };
+
+  const admin = createAdminClient();
+  const message = await ownMessage(admin, ctx.orgId, id);
+  if (!message) return { error: "That message was not found." };
+  if (!EDITABLE.includes(message.status)) return { error: "This message has already gone out, so it cannot change." };
+
+  const { error } = await admin
+    .from("outbound_messages")
+    .update({
+      audience: input.audience,
+      custom_contacts: input.audience === "custom" ? cleanPicks(input.picks) : [],
+      subject,
+      body,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", id)
+    .in("status", EDITABLE);
+  if (error) return { error: "That did not save. Try again." };
+  refresh(id);
+  return { error: null };
+}
+
+export async function deleteDraft(id: string): Promise<ActionResult> {
+  const ctx = await ownerContext();
+  if (!ctx) return { error: "You are signed out." };
+  const admin = createAdminClient();
+  const message = await ownMessage(admin, ctx.orgId, id);
+  if (!message) return { error: "That message was not found." };
+  if (message.status !== "draft") return { error: "Only a draft can be deleted." };
+  const { error } = await admin.from("outbound_messages").delete().eq("id", id).eq("status", "draft");
+  if (error) return { error: "That did not delete. Try again." };
+  refresh();
+  return { error: null };
+}
+
+// The live line under the audience picker.
+export async function countAudience(audience: Audience, picks: CustomContact[]): Promise<AudienceCount | null> {
+  const ctx = await ownerContext();
+  if (!ctx || !AUDIENCES.includes(audience)) return null;
+  try {
+    return await previewAudience(ctx.orgId, audience, cleanPicks(picks));
+  } catch {
+    return null;
+  }
+}
+
+// One copy to the signed-in owner, nobody else.
+export async function sendTestToMe(input: { subject: string; body: string }): Promise<ActionResult> {
+  const ctx = await ownerContext();
+  if (!ctx) return { error: "You are signed out." };
+  if (!ctx.email) return { error: "Your account has no email address to send a test to." };
+  const res = await sendTestEmail({
+    orgId: ctx.orgId,
+    to: ctx.email,
+    subject: String(input.subject ?? "").slice(0, MAX_SUBJECT),
+    body: String(input.body ?? "").slice(0, MAX_BODY),
+    actorId: ctx.userId,
+  });
+  return { error: res.error };
+}
+
+function blankLeft(message: { subject: string; body: string }): string | null {
+  const blank = findPlaceholder(message.subject, message.body);
+  return blank ? `There is still a blank to fill in: ${blank}` : null;
+}
+
+export type SendResult = ActionResult & { sent: number; failed: number; skippedUnsubscribed: number };
+
+// The real send. The composer shows a confirm step with the count first; this
+// re-checks everything again on the server.
+export async function sendNow(id: string): Promise<SendResult> {
+  const none = { sent: 0, failed: 0, skippedUnsubscribed: 0 };
+  const ctx = await ownerContext();
+  if (!ctx) return { error: "You are signed out.", ...none };
+  const admin = createAdminClient();
+  const message = await ownMessage(admin, ctx.orgId, id);
+  if (!message) return { error: "That message was not found.", ...none };
+  const blank = blankLeft(message);
+  if (blank) return { error: blank, ...none };
+
+  const res = await sendMessage(id, { actorId: ctx.userId });
+  refresh(id);
+  return { error: res.ok ? null : res.error, sent: res.sent, failed: res.failed, skippedUnsubscribed: res.skippedUnsubscribed };
+}
+
+// scheduledFor is an ISO instant. The quiet-hours rule lives in checkSchedule.
+export async function scheduleMessage(id: string, scheduledFor: string): Promise<ActionResult> {
+  const ctx = await ownerContext();
+  if (!ctx) return { error: "You are signed out." };
+  const when = new Date(scheduledFor);
+  const check = checkSchedule(when);
+  if (!check.ok) return { error: check.error };
+
+  const admin = createAdminClient();
+  const message = await ownMessage(admin, ctx.orgId, id);
+  if (!message) return { error: "That message was not found." };
+  if (!EDITABLE.includes(message.status)) return { error: "This message has already gone out." };
+  if (!message.subject.trim() || !message.body.trim()) return { error: "Add a subject and a message first." };
+  const blank = blankLeft(message);
+  if (blank) return { error: blank };
+
+  const { error } = await admin
+    .from("outbound_messages")
+    .update({ status: "scheduled", scheduled_for: when.toISOString(), updated_at: new Date().toISOString() })
+    .eq("id", id)
+    .in("status", EDITABLE);
+  if (error) return { error: "That did not schedule. Try again." };
+  refresh(id);
+  return { error: null };
+}
+
+export async function unscheduleMessage(id: string): Promise<ActionResult> {
+  const ctx = await ownerContext();
+  if (!ctx) return { error: "You are signed out." };
+  const admin = createAdminClient();
+  const message = await ownMessage(admin, ctx.orgId, id);
+  if (!message) return { error: "That message was not found." };
+  const { error } = await admin
+    .from("outbound_messages")
+    .update({ status: "draft", scheduled_for: null, updated_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("status", "scheduled");
+  if (error) return { error: "That did not change. Try again." };
+  refresh(id);
+  return { error: null };
+}

@@ -5,6 +5,7 @@ import { countPlan, parseAllowlist, planRecipients, TEST_MODE_HOLD, type Contact
 import { renderEmail, siteLabel } from "./render";
 import { statusesReplacedBy, statusForEvent, verifyResendSignature } from "./resend-webhook";
 import { readUnsubscribeToken, signUnsubscribeToken } from "./unsubscribe-token";
+import { dateToZonedInput, findPlaceholder, formatInZone, zonedInputToDate } from "./zone-time";
 
 const sub = (id: string, email: string): Contact => ({ type: "subscriber", id, email });
 
@@ -149,5 +150,28 @@ describe("Resend webhook", () => {
     expect(statusesReplacedBy("delivered")).not.toContain("opened");
     expect(statusesReplacedBy("opened")).not.toContain("bounced");
     expect(statusesReplacedBy("delivered")).not.toContain("skipped_unsubscribed");
+  });
+});
+
+describe("Pacific wall time", () => {
+  it("turns a picker value into the right instant, winter and summer", () => {
+    expect(zonedInputToDate("2026-12-06T07:30")?.toISOString()).toBe("2026-12-06T15:30:00.000Z");
+    expect(zonedInputToDate("2026-07-01T07:30")?.toISOString()).toBe("2026-07-01T14:30:00.000Z");
+    // The morning after clocks go back (Nov 1, 2026) is already standard time.
+    expect(zonedInputToDate("2026-11-01T09:00")?.toISOString()).toBe("2026-11-01T17:00:00.000Z");
+    expect(zonedInputToDate("nope")).toBeNull();
+  });
+
+  it("round-trips and formats in Pacific, whatever the machine's zone", () => {
+    const at = new Date("2026-12-06T15:30:00Z");
+    expect(dateToZonedInput(at)).toBe("2026-12-06T07:30");
+    expect(formatInZone(at)).toBe("Sun, Dec 6, 7:30 AM PST");
+  });
+});
+
+describe("findPlaceholder", () => {
+  it("finds a blank left in the draft, and passes a finished one", () => {
+    expect(findPlaceholder("Subject", "we meet [START TIME, Gabe fills in] at the park")).toBe("[START TIME, Gabe fills in]");
+    expect(findPlaceholder("Subject", "we meet 8:00 at the park")).toBeNull();
   });
 });

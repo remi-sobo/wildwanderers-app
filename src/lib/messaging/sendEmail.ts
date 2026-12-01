@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { auditLog } from "@/lib/audit/log";
 import { renderEmail } from "@/lib/messaging/render";
 import { signUnsubscribeToken } from "@/lib/messaging/unsubscribe-token";
+import { findPlaceholder } from "@/lib/messaging/zone-time";
 import {
   countPlan,
   normalizeEmail,
@@ -25,6 +26,7 @@ import {
 //     backs this up in the database.
 //   * A message already sent does nothing when run again.
 //   * Every email carries the footer and the recipient's own unsubscribe link.
+//   * A message with a bracketed blank left in it is refused.
 //   * Test mode (MESSAGING_TEST_ONLY_TO) holds back every address not listed.
 //
 // Callers check who is asking (owner, or the cron secret) before calling.
@@ -232,6 +234,10 @@ export async function sendMessage(
   if (!message.subject.trim() || !message.body.trim()) {
     return outcome("failed", "Add a subject and a message before sending.");
   }
+  // A draft with a blank still in it, like "[START TIME]", never goes out,
+  // whether a person pressed send or the schedule came due.
+  const blank = findPlaceholder(message.subject, message.body);
+  if (blank) return outcome("failed", `There is still a blank to fill in: ${blank}`);
 
   // Claim it. Whoever moves the row to 'sending' first sends; a racing run
   // finds nothing to claim and stops. A run that died mid-send is picked back
