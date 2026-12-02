@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronLeft, Plus } from "lucide-react";
+import { ChevronLeft, Plus, Upload } from "lucide-react";
 import { getManagedMovements } from "@/lib/data/exercises";
 import { MovementsList } from "@/components/coach/MovementsList";
 
@@ -28,13 +28,22 @@ export default async function MovementsPage() {
             video clients see while they train. Plans build from the active list.
           </p>
         </div>
-        <Link
-          href="/fitness/movements/new"
-          className="inline-flex items-center gap-1.5 rounded-full bg-amber px-5 py-2.5 text-[13.5px] font-semibold text-[#23170c] shadow-[0_8px_20px_rgba(120,68,16,.22)] transition-colors hover:bg-amber-deep max-md:min-h-[44px]"
-        >
-          <Plus size={16} aria-hidden="true" />
-          Add movement
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/fitness/movements/import"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[color:var(--border-strong)] px-4 py-2.5 text-[13.5px] font-semibold text-forest transition-colors hover:bg-inset max-md:min-h-[44px]"
+          >
+            <Upload size={15} aria-hidden="true" />
+            Import a list
+          </Link>
+          <Link
+            href="/fitness/movements/new"
+            className="inline-flex items-center gap-1.5 rounded-full bg-amber px-5 py-2.5 text-[13.5px] font-semibold text-[#23170c] shadow-[0_8px_20px_rgba(120,68,16,.22)] transition-colors hover:bg-amber-deep max-md:min-h-[44px]"
+          >
+            <Plus size={16} aria-hidden="true" />
+            Add movement
+          </Link>
+        </div>
       </div>
 
       <MovementsList movements={movements} />

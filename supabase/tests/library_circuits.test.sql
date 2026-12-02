@@ -252,3 +252,13 @@ begin
        = '{"rounds":3,"sets_per_round":3,"work_s":45,"rest_s":15,"round_rest_s":60,"ready_s":15}'::jsonb, '7: the Grizzly format';
   assert (select not is_published and source = 'coach' from circuits where org_id = ww and slug = 'the-grizzly'), '7: seeded unpublished, as the coach''s';
 end $$;
+
+-- ── 8. The clip bucket is private and no browser role reaches it ──
+-- (migration 20261130000005_movement_clips_bucket)
+do $$ begin
+  assert (select not public from storage.buckets where id = 'movement-clips'), '8: movement-clips is private';
+  assert (select count(*) from pg_policies
+          where schemaname = 'storage' and tablename = 'objects'
+            and (coalesce(qual, '') || coalesce(with_check, '')) like '%movement-clips%') = 0,
+         '8: no storage policy opens the bucket to a browser role';
+end $$;
