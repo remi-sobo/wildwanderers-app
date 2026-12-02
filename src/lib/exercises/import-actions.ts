@@ -23,10 +23,10 @@ import {
 
 // The CSV bulk import for the clip library. Three steps, each re-reading the
 // CSV on the server so nothing the browser says about a row is trusted:
-//   1. previewMovementImport  — a dry run. Writes nothing.
-//   2. createImportUploadTickets — signed upload URLs for the picked files
+//   1. previewMovementImport: a dry run. Writes nothing.
+//   2. createImportUploadTickets: signed upload URLs for the picked files
 //      that belong to rows the import will write.
-//   3. runMovementImport — writes the rows through the caller's own
+//   3. runMovementImport: writes the rows through the caller's own
 //      RLS-scoped client and reports created, updated and skipped.
 // Staff only. RLS on exercise_library is the real boundary for the rows; the
 // private bucket is reached only through the org-bound paths minted here.
@@ -62,11 +62,23 @@ async function staffContext(): Promise<Ctx | string> {
   return { orgId: profile.org_id, profileId: profile.id };
 }
 
+// The whole library, read a page at a time so a large one is never cut short
+// by the API's row cap.
 async function loadExisting(): Promise<ExistingMovement[] | null> {
   const supabase = await createClient();
-  const { data, error } = await supabase.from("exercise_library").select(EXISTING_COLUMNS);
-  if (error) return null;
-  return ((data as ExistingMovement[] | null) ?? []).map((e) => ({
+  const all: ExistingMovement[] = [];
+  for (let from = 0; from < 50_000; from += 1000) {
+    const { data, error } = await supabase
+      .from("exercise_library")
+      .select(EXISTING_COLUMNS)
+      .order("id", { ascending: true })
+      .range(from, from + 999);
+    if (error) return null;
+    const page = (data as ExistingMovement[] | null) ?? [];
+    all.push(...page);
+    if (page.length < 1000) break;
+  }
+  return all.map((e) => ({
     ...e,
     areas: e.areas ?? [],
     muscles: e.muscles ?? [],
@@ -221,11 +233,12 @@ export async function runMovementImport(
       title: p.row.name,
       slug: p.row.slug,
       areas: p.row.areas,
-      muscles: p.row.muscles,
       equipment: p.row.equipment,
-      level: p.row.level,
-      sides: p.row.sides,
     };
+    // On an existing movement a blank cell leaves the field as it is.
+    if (p.action === "create" || p.row.muscles.length > 0) fields.muscles = p.row.muscles;
+    if (p.action === "create" || p.row.level !== null) fields.level = p.row.level;
+    if (p.action === "create" || p.row.sides !== null) fields.sides = p.row.sides;
     if (p.hasClipFile) {
       fields.clip_path = clipPathFor(ctx.orgId, p.slug);
       const secs = clipSeconds && typeof clipSeconds === "object" ? clipSeconds[p.slug] : undefined;
@@ -273,27 +286,26 @@ export async function runMovementImport(
   }
 
   // Substitutions go in once every row exists, so a row can point at another
-  // row from the same file. For a written row the file is the source of truth:
-  // a blank substitution_slug clears the link.
-  const { data: fresh } = await supabase
-    .from("exercise_library")
-    .select("id, slug, substitution_id, clip_path, poster_path")
-    .not("slug", "is", null);
-  const freshRows =
-    (fresh as { id: string; slug: string; substitution_id: string | null; clip_path: string | null; poster_path: string | null }[] | null) ?? [];
+  // row from the same file. A blank substitution_slug leaves the link alone.
+  const freshRows = ((await loadExisting()) ?? []).filter(
+    (r): r is ExistingMovement & { slug: string } => r.slug !== null,
+  );
   const idBySlug = new Map(freshRows.map((r) => [r.slug, r.id]));
   const freshById = new Map(freshRows.map((r) => [r.id, r]));
 
   for (const w of written) {
     const p = plan.rows[w.index];
-    const target = p.row.substitutionSlug ? (idBySlug.get(p.row.substitutionSlug) ?? null) : null;
-    if (p.row.substitutionSlug && !target) {
+    if (!p.row.substitutionSlug) continue;
+    const target = idBySlug.get(p.row.substitutionSlug) ?? null;
+    if (!target) {
       rows[w.index].notes = [...rows[w.index].notes, `The substitution ${p.row.substitutionSlug} was not saved, so the link was left off.`];
+      continue;
     }
     if ((freshById.get(w.id)?.substitution_id ?? null) === target) continue;
+    // The note described the old substitution, so it goes when the link changes.
     const { error } = await supabase
       .from("exercise_library")
-      .update({ substitution_id: target, updated_at: now })
+      .update({ substitution_id: target, substitution_note: null, updated_at: now })
       .eq("id", w.id);
     if (error) rows[w.index].notes = [...rows[w.index].notes, "The substitution link did not save."];
   }

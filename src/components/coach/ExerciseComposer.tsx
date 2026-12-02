@@ -346,13 +346,15 @@ export function ExerciseComposer({
               onChange={(e) => setEquipmentChoice(e.target.value)}
               className={selectClass}
             >
-              <option value="">Not set</option>
+              {/* A movement already in the clip library stays in it: leaving
+                  the list would drop its tags and its clip. */}
+              {start.slug === "" ? <option value="">Not set</option> : null}
               {EQUIPMENT.map((eq) => (
                 <option key={eq} value={eq}>
                   {EQUIPMENT_LABEL[eq]}
                 </option>
               ))}
-              <option value="other">Something else</option>
+              {start.slug === "" ? <option value="other">Something else</option> : null}
             </select>
             {equipmentChoice === "other" ? (
               <input
@@ -564,7 +566,9 @@ export function ExerciseComposer({
               </div>
             </div>
             <p className="mt-4 text-[12px] leading-[1.5] text-[color:var(--color-text-faint)]">
-              Clips are private. Adults only in movement clips. Press {mode === "edit" ? "Save movement" : "Add movement"} to keep an upload.
+              Clips are private. Adults only in movement clips. A first clip or poster is attached
+              when you press {mode === "edit" ? "Save movement" : "Add movement"}. Replacing one that is
+              already saved takes effect as soon as the upload finishes.
             </p>
           </>
         )}

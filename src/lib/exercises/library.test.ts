@@ -124,6 +124,24 @@ describe("planImport", () => {
     expect(planImport(rows, [], none)).toMatchObject({ created: 0, skipped: 2 });
   });
 
+  it("skips both rows when a name repeats, so two rows never land on one movement", () => {
+    const rows = rowsOf(`${HEADER}\ndead-bugs,Dead bugs,core,,none,,,,\ndead-bug-2,dead bugs,core,,none,,,,`);
+    const plan = planImport(rows, [existing({ id: "7", title: "Dead bugs" })], none);
+    expect(plan.rows.map((r) => r.action)).toEqual(["skip", "skip"]);
+  });
+
+  it("treats a blank level, sides, muscles or substitution cell as no change", () => {
+    const lib = [
+      existing({ id: "1", title: "Squat", slug: "squat", equipment: "none", areas: ["knees"] }),
+      existing({
+        id: "7", title: "Plank", slug: "plank", equipment: "none", areas: ["core"],
+        level: "build", sides: "both", muscles: ["abs"], substitution_id: "1",
+      }),
+    ];
+    const rows = rowsOf(`${HEADER}\nplank,Plank,core,,none,,,,`);
+    expect(planImport(rows, lib, none).rows[0].action).toBe("skip");
+  });
+
   it("accepts a substitution from the same file or the library, and refuses an unknown one", () => {
     const rows = rowsOf(
       `${HEADER}\n` +

@@ -89,7 +89,15 @@ function orNull(v: string | undefined): string | null {
   return t === "" ? null : t;
 }
 
-function parseMovement(form: MovementForm, orgId: string, selfId: string | null): ParsedMovement | string {
+// `saved` is the clip and poster the movement already holds (both null while
+// creating). A path is accepted only when it is this slug's own path or the
+// one already saved, so a movement can never be pointed at another's file.
+function parseMovement(
+  form: MovementForm,
+  orgId: string,
+  selfId: string | null,
+  saved: { clip: string | null; poster: string | null },
+): ParsedMovement | string {
   const title = clean(form.title);
   if (!title) return "Give the movement a name.";
   if (title.length > 120) return "That name is too long.";
@@ -137,10 +145,10 @@ function parseMovement(form: MovementForm, orgId: string, selfId: string | null)
     if (substitutionId && (!UUID_RE.test(substitutionId) || substitutionId === selfId)) {
       return "Pick a different movement as the substitution.";
     }
-    if (clipPath && !(pathBelongsToOrg(clipPath, orgId) && clipPath.endsWith(".mp4"))) {
+    if (clipPath && !(pathBelongsToOrg(clipPath, orgId) && (clipPath === clipPathFor(orgId, slug) || clipPath === saved.clip))) {
       return "That clip did not upload properly. Upload it again.";
     }
-    if (posterPath && !(pathBelongsToOrg(posterPath, orgId) && posterPath.endsWith(".jpg"))) {
+    if (posterPath && !(pathBelongsToOrg(posterPath, orgId) && (posterPath === posterPathFor(orgId, slug) || posterPath === saved.poster))) {
       return "That poster did not upload properly. Upload it again.";
     }
   }
@@ -274,7 +282,7 @@ export async function createMovement(form: MovementForm): Promise<MovementResult
   const orgId = profile.org_id;
   if (!orgId) return { ok: false, error: "Your account is not attached to an org yet." };
 
-  const parsed = parseMovement(form, orgId, null);
+  const parsed = parseMovement(form, orgId, null, { clip: null, poster: null });
   if (typeof parsed === "string") return { ok: false, error: parsed };
 
   const supabase = await createClient();
@@ -309,10 +317,18 @@ export async function updateMovement(id: string, form: MovementForm): Promise<Mo
   const orgId = profile.org_id;
   if (!orgId) return { ok: false, error: "Your account is not attached to an org yet." };
 
-  const parsed = parseMovement(form, orgId, id);
+  const supabase = await createClient();
+  const { data: current } = await supabase
+    .from("exercise_library")
+    .select("clip_path, poster_path")
+    .eq("id", id)
+    .maybeSingle();
+  if (!current) return { ok: false, error: "Could not find that movement." };
+  const held = current as { clip_path: string | null; poster_path: string | null };
+
+  const parsed = parseMovement(form, orgId, id, { clip: held.clip_path, poster: held.poster_path });
   if (typeof parsed === "string") return { ok: false, error: parsed };
 
-  const supabase = await createClient();
   const { error } = await supabase
     .from("exercise_library")
     .update({ ...parsed, updated_at: new Date().toISOString() })

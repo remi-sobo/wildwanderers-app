@@ -303,10 +303,19 @@ export function planImport(rows: ImportRow[], existing: ExistingMovement[], onHa
   const slugCount = new Map<string, number>();
   for (const r of rows) if (r.slug) slugCount.set(r.slug, (slugCount.get(r.slug) ?? 0) + 1);
 
+  const nameCount = new Map<string, number>();
+  for (const r of rows) {
+    const key = r.name.trim().toLowerCase();
+    if (key) nameCount.set(key, (nameCount.get(key) ?? 0) + 1);
+  }
+
   // First pass: which rows are sound on their own.
   const first = rows.map((row) => {
     const notes = rowProblems(row);
     if (row.slug && (slugCount.get(row.slug) ?? 0) > 1) notes.push("This slug appears more than once in the file.");
+    if (row.name && (nameCount.get(row.name.trim().toLowerCase()) ?? 0) > 1) {
+      notes.push("This name appears more than once in the file.");
+    }
     return { row, notes };
   });
   const soundSlugs = new Set(first.filter((f) => f.notes.length === 0).map((f) => f.row.slug));
@@ -362,17 +371,19 @@ export function planImport(rows: ImportRow[], existing: ExistingMovement[], onHa
       };
     }
 
+    // A blank muscles, level, sides or substitution cell leaves that field as
+    // it is on an existing movement, so a thin file never wipes what was set
+    // by hand.
     const subTarget = row.substitutionSlug ? bySlug.get(row.substitutionSlug) : undefined;
-    const substitutionSame = row.substitutionSlug
-      ? subTarget !== undefined && subTarget.id === match.substitution_id
-      : match.substitution_id === null;
+    const substitutionSame =
+      !row.substitutionSlug || (subTarget !== undefined && subTarget.id === match.substitution_id);
     const unchanged =
       match.title === row.name &&
       sameSet(match.areas, row.areas) &&
-      sameSet(match.muscles, row.muscles) &&
+      (row.muscles.length === 0 || sameSet(match.muscles, row.muscles)) &&
       match.equipment === row.equipment &&
-      match.level === row.level &&
-      match.sides === row.sides &&
+      (row.level === null || match.level === row.level) &&
+      (row.sides === null || match.sides === row.sides) &&
       substitutionSame &&
       !hasClipFile &&
       !hasPosterFile;

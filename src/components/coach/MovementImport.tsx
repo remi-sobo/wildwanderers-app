@@ -92,8 +92,8 @@ function RowList({ rows, done }: { rows: ImportRowReport[]; done: boolean }) {
                 {r.hasClipFile ? (r.hasPosterFile ? ", poster ready" : ", no poster") : ""}
               </p>
             ) : null}
-            {r.notes.map((n) => (
-              <p key={n} className="text-[12.5px] leading-snug text-[color:var(--color-text-muted)]">
+            {r.notes.map((n, i) => (
+              <p key={`${i}-${n}`} className="text-[12.5px] leading-snug text-[color:var(--color-text-muted)]">
                 {n}
               </p>
             ))}
@@ -256,7 +256,8 @@ export function MovementImport() {
           <input id="csv" type="file" accept=".csv,text/csv" onChange={onPickCsv} disabled={busy !== null} className={fileClass} />
           <p className="mt-2 text-[12px] leading-[1.5] text-[color:var(--color-text-faint)]">
             Columns: {CSV_COLUMNS.join(", ")}. For more than one area or muscle in a cell, separate
-            them with a | mark.
+            them with a | mark. A blank muscles, level, sides or substitution cell leaves that
+            field as it is on a movement already in the library.
           </p>
         </div>
         <div className="mt-5">
