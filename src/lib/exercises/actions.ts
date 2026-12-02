@@ -6,6 +6,19 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { requireOwnerOrCoach } from "@/lib/auth/require-owner-or-coach";
 import { auditLog } from "@/lib/audit/log";
 import type { ExerciseKind } from "@/lib/data/plans";
+import {
+  AREAS,
+  CLIP_BUCKET,
+  LEVELS,
+  MAX_CLIP_BYTES,
+  MAX_POSTER_BYTES,
+  SIDES,
+  clipPathFor,
+  isEquipment,
+  isSlug,
+  pathBelongsToOrg,
+  posterPathFor,
+} from "@/lib/exercises/library";
 
 const MEDIA_BUCKET = "exercise-media";
 const ALLOWED_VIDEO_EXT = new Set(["mp4", "webm", "mov", "m4v"]);
@@ -30,6 +43,18 @@ export type MovementForm = {
   cues: string;
   instructions: string;
   mediaUrl: string;
+  // The clip library's tags. A movement with a slug is part of the library:
+  // it uses the fixed equipment list and can carry a clip and a poster.
+  slug: string;
+  areas: string[];
+  muscles: string;
+  level: string;
+  sides: string;
+  substitutionId: string;
+  substitutionNote: string;
+  clipPath: string;
+  posterPath: string;
+  clipSeconds: number | null;
 };
 
 type ParsedMovement = {
@@ -42,7 +67,19 @@ type ParsedMovement = {
   cues: string | null;
   instructions: string | null;
   media_url: string | null;
+  slug: string | null;
+  areas: string[];
+  muscles: string[];
+  level: string | null;
+  sides: string | null;
+  substitution_id: string | null;
+  substitution_note: string | null;
+  clip_path: string | null;
+  poster_path: string | null;
+  clip_seconds: number | null;
 };
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function clean(v: string | undefined): string {
   return (v ?? "").trim();
@@ -52,7 +89,15 @@ function orNull(v: string | undefined): string | null {
   return t === "" ? null : t;
 }
 
-function parseMovement(form: MovementForm): ParsedMovement | string {
+// `saved` is the clip and poster the movement already holds (both null while
+// creating). A path is accepted only when it is this slug's own path or the
+// one already saved, so a movement can never be pointed at another's file.
+function parseMovement(
+  form: MovementForm,
+  orgId: string,
+  selfId: string | null,
+  saved: { clip: string | null; poster: string | null },
+): ParsedMovement | string {
   const title = clean(form.title);
   if (!title) return "Give the movement a name.";
   if (title.length > 120) return "That name is too long.";
@@ -73,17 +118,77 @@ function parseMovement(form: MovementForm): ParsedMovement | string {
     return "The video link needs to start with http:// or https://";
   }
 
+  // The library tags. Without a slug the movement stays an ordinary one and
+  // carries none of them.
+  const slug = clean(form.slug).toLowerCase();
+  let equipment = orNull(form.equipment);
+  const areas = [...new Set((form.areas ?? []).map((a) => clean(a)))].filter(Boolean);
+  const level = orNull(form.level);
+  const sides = orNull(form.sides);
+  const substitutionId = orNull(form.substitutionId);
+  const clipPath = orNull(form.clipPath);
+  const posterPath = orNull(form.posterPath);
+
+  if (!slug) {
+    if (areas.length > 0 || level || sides || substitutionId || clipPath || posterPath) {
+      return "Add a slug before tagging this movement or attaching a clip.";
+    }
+  } else {
+    if (!isSlug(slug)) return "The slug needs lowercase letters, numbers and dashes only.";
+    const listed = (equipment ?? "").toLowerCase();
+    if (!isEquipment(listed)) return "Pick the equipment from the list for a library movement.";
+    equipment = listed;
+    if (areas.length === 0) return "Pick at least one area.";
+    if (areas.some((a) => !(AREAS as readonly string[]).includes(a))) return "One of those areas is not on the list.";
+    if (level && !(LEVELS as readonly string[]).includes(level)) return "Pick a level from the list.";
+    if (sides && !(SIDES as readonly string[]).includes(sides)) return "Pick how the sides work from the list.";
+    if (substitutionId && (!UUID_RE.test(substitutionId) || substitutionId === selfId)) {
+      return "Pick a different movement as the substitution.";
+    }
+    if (clipPath && !(pathBelongsToOrg(clipPath, orgId) && (clipPath === clipPathFor(orgId, slug) || clipPath === saved.clip))) {
+      return "That clip did not upload properly. Upload it again.";
+    }
+    if (posterPath && !(pathBelongsToOrg(posterPath, orgId) && (posterPath === posterPathFor(orgId, slug) || posterPath === saved.poster))) {
+      return "That poster did not upload properly. Upload it again.";
+    }
+  }
+  const muscles = slug
+    ? [...new Set(clean(form.muscles).toLowerCase().split(/[|;,]/).map((m) => m.trim()).filter(Boolean))]
+    : [];
+  const seconds = form.clipSeconds;
+  const clip_seconds =
+    slug && clipPath && typeof seconds === "number" && Number.isFinite(seconds) && seconds > 0
+      ? Math.round(seconds * 100) / 100
+      : null;
+
   return {
     title,
     kind,
     muscle_group: orNull(form.muscleGroup),
-    equipment: orNull(form.equipment),
+    equipment,
     default_sets,
     default_reps: orNull(form.defaultReps),
     cues: orNull(form.cues),
     instructions: orNull(form.instructions),
     media_url: mediaUrl,
+    slug: slug || null,
+    areas: slug ? areas : [],
+    muscles,
+    level: slug ? level : null,
+    sides: slug ? sides : null,
+    substitution_id: slug ? substitutionId : null,
+    substitution_note: slug && substitutionId ? orNull(form.substitutionNote) : null,
+    clip_path: slug ? clipPath : null,
+    poster_path: slug ? posterPath : null,
+    clip_seconds,
   };
+}
+
+// A unique clash is either the name or the slug; say which.
+function clashMessage(message: string | undefined): string {
+  return (message ?? "").includes("slug")
+    ? "Another movement already uses that slug."
+    : "A movement with that name already exists.";
 }
 
 function refresh() {
@@ -127,12 +232,57 @@ export async function createUploadTicket(ext: string, sizeBytes: number): Promis
   return { ok: true, path: data.path, token: data.token, publicUrl: pub.publicUrl };
 }
 
+export type ClipTicket = { kind: "clip" | "poster"; path: string; token: string };
+export type ClipTicketResult = { ok: true; ticket: ClipTicket } | { ok: false; error: string };
+
+// Mint a one-time signed upload URL into the PRIVATE movement-clips bucket, at
+// the one path a slug owns ({org}/{slug}.mp4 or .jpg), so a new upload
+// replaces the old file. Staff-only and bound to the caller's org folder.
+// movementId is the movement being edited (null while creating): a slug that
+// already belongs to a different movement is refused, so one movement's
+// upload can never overwrite another's clip.
+export async function createClipUploadTicket(input: {
+  slug: string;
+  kind: "clip" | "poster";
+  sizeBytes: number;
+  movementId: string | null;
+}): Promise<ClipTicketResult> {
+  const { profile } = await requireOwnerOrCoach();
+  const orgId = profile.org_id;
+  if (!orgId) return { ok: false, error: "Your account is not attached to an org yet." };
+
+  const slug = (input.slug ?? "").trim().toLowerCase();
+  if (!isSlug(slug)) return { ok: false, error: "Give the movement a slug first: lowercase letters, numbers and dashes." };
+  if (input.kind !== "clip" && input.kind !== "poster") return { ok: false, error: "Could not start the upload. Try again." };
+  const max = input.kind === "clip" ? MAX_CLIP_BYTES : MAX_POSTER_BYTES;
+  if (!Number.isFinite(input.sizeBytes) || input.sizeBytes <= 0) return { ok: false, error: "That file looked empty." };
+  if (input.sizeBytes > max) {
+    return {
+      ok: false,
+      error: input.kind === "clip" ? "That clip is over 25MB. Library clips are short loops." : "That poster is over 5MB.",
+    };
+  }
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return { ok: false, error: "Uploads are not set up yet." };
+
+  const supabase = await createClient();
+  const { data: holder } = await supabase.from("exercise_library").select("id").eq("slug", slug).maybeSingle();
+  if (holder && (holder as { id: string }).id !== input.movementId) {
+    return { ok: false, error: "Another movement already uses that slug." };
+  }
+
+  const path = input.kind === "clip" ? clipPathFor(orgId, slug) : posterPathFor(orgId, slug);
+  const admin = createAdminClient();
+  const { data, error } = await admin.storage.from(CLIP_BUCKET).createSignedUploadUrl(path, { upsert: true });
+  if (error || !data) return { ok: false, error: "Could not start the upload. Try again." };
+  return { ok: true, ticket: { kind: input.kind, path, token: data.token } };
+}
+
 export async function createMovement(form: MovementForm): Promise<MovementResult> {
   const { profile } = await requireOwnerOrCoach();
   const orgId = profile.org_id;
   if (!orgId) return { ok: false, error: "Your account is not attached to an org yet." };
 
-  const parsed = parseMovement(form);
+  const parsed = parseMovement(form, orgId, null, { clip: null, poster: null });
   if (typeof parsed === "string") return { ok: false, error: parsed };
 
   const supabase = await createClient();
@@ -145,7 +295,7 @@ export async function createMovement(form: MovementForm): Promise<MovementResult
     .single();
 
   if (error || !data) {
-    if (error?.code === "23505") return { ok: false, error: "A movement with that name already exists." };
+    if (error?.code === "23505") return { ok: false, error: clashMessage(error.message) };
     return { ok: false, error: "Could not save that movement. Try again." };
   }
 
@@ -155,7 +305,7 @@ export async function createMovement(form: MovementForm): Promise<MovementResult
     action: "movement.create",
     entityTable: "exercise_library",
     entityId: data.id,
-    metadata: { kind: parsed.kind, has_media: parsed.media_url !== null },
+    metadata: { kind: parsed.kind, has_media: parsed.media_url !== null, has_clip: parsed.clip_path !== null },
   });
 
   refresh();
@@ -167,17 +317,25 @@ export async function updateMovement(id: string, form: MovementForm): Promise<Mo
   const orgId = profile.org_id;
   if (!orgId) return { ok: false, error: "Your account is not attached to an org yet." };
 
-  const parsed = parseMovement(form);
+  const supabase = await createClient();
+  const { data: current } = await supabase
+    .from("exercise_library")
+    .select("clip_path, poster_path")
+    .eq("id", id)
+    .maybeSingle();
+  if (!current) return { ok: false, error: "Could not find that movement." };
+  const held = current as { clip_path: string | null; poster_path: string | null };
+
+  const parsed = parseMovement(form, orgId, id, { clip: held.clip_path, poster: held.poster_path });
   if (typeof parsed === "string") return { ok: false, error: parsed };
 
-  const supabase = await createClient();
   const { error } = await supabase
     .from("exercise_library")
     .update({ ...parsed, updated_at: new Date().toISOString() })
     .eq("id", id);
 
   if (error) {
-    if (error.code === "23505") return { ok: false, error: "A movement with that name already exists." };
+    if (error.code === "23505") return { ok: false, error: clashMessage(error.message) };
     return { ok: false, error: "Could not save that movement. Try again." };
   }
 
@@ -187,7 +345,7 @@ export async function updateMovement(id: string, form: MovementForm): Promise<Mo
     action: "movement.update",
     entityTable: "exercise_library",
     entityId: id,
-    metadata: { kind: parsed.kind, has_media: parsed.media_url !== null },
+    metadata: { kind: parsed.kind, has_media: parsed.media_url !== null, has_clip: parsed.clip_path !== null },
   });
 
   refresh();

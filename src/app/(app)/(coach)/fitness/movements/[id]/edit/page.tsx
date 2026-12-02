@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
-import { getMovement } from "@/lib/data/exercises";
+import { getMovement, getSubstitutionOptions } from "@/lib/data/exercises";
 import { ExerciseComposer, type ComposerInitial } from "@/components/coach/ExerciseComposer";
 
 export default async function EditMovementPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const m = await getMovement(id);
+  const [m, substitutions] = await Promise.all([getMovement(id), getSubstitutionOptions()]);
   if (!m) notFound();
 
   const initial: ComposerInitial = {
@@ -20,6 +20,18 @@ export default async function EditMovementPage({ params }: { params: Promise<{ i
     cues: m.cues ?? "",
     instructions: m.instructions ?? "",
     mediaUrl: m.media_url ?? "",
+    slug: m.slug ?? "",
+    areas: m.areas ?? [],
+    muscles: (m.muscles ?? []).join(", "),
+    level: m.level ?? "",
+    sides: m.sides ?? "",
+    substitutionId: m.substitution_id ?? "",
+    substitutionNote: m.substitution_note ?? "",
+    clipPath: m.clip_path ?? "",
+    posterPath: m.poster_path ?? "",
+    clipSeconds: m.clip_seconds,
+    clipUrl: m.clip_url,
+    posterUrl: m.poster_url,
   };
 
   return (
@@ -42,7 +54,7 @@ export default async function EditMovementPage({ params }: { params: Promise<{ i
           </p>
         ) : null}
       </div>
-      <ExerciseComposer mode="edit" initial={initial} />
+      <ExerciseComposer mode="edit" initial={initial} substitutions={substitutions} />
     </div>
   );
 }
