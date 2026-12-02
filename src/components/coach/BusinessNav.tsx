@@ -2,12 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronLeft, LayoutDashboard, GitBranch, Mail, Wallet, Target, ChartColumn } from "lucide-react";
+import { ChevronLeft, LayoutDashboard, GitBranch, Wallet, Target, ChartColumn } from "lucide-react";
 
 const TABS = [
   { href: "/business", label: "Dashboard", icon: LayoutDashboard },
   { href: "/business/pipeline", label: "Pipeline", icon: GitBranch },
-  { href: "/business/popup", label: "Pop-up list", icon: Mail },
   { href: "/business/finance", label: "Finance", icon: Wallet },
   { href: "/business/goals", label: "Goals", icon: Target },
 ];

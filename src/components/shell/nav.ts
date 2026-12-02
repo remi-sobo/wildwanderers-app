@@ -200,7 +200,7 @@ const HQ_DESTINATIONS: NavItem[] = [HQ_TODAY, HQ_WEEK, HQ_BUSINESS, MESSAGES];
 const HQ_SHORTCUTS: NavItem[] = [
   { href: "/program", label: "Clients", icon: Users },
   { href: "/boys", label: "Dads & Kids", icon: Backpack },
-  { href: "/business/popup", label: "Pop-up days", icon: Tent },
+  { href: "/fitness/popup", label: "Pop-up days", icon: Tent },
   { href: "/tasks", label: "Tasks", icon: ListChecks },
   { href: "/schedule", label: "Schedule", icon: CalendarDays },
   { href: "/business/pipeline", label: "Leads", icon: GitBranch },

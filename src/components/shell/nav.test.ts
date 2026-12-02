@@ -138,7 +138,7 @@ describe("owner HQ layout", () => {
       ["Shortcuts", [
         ["/program", "Clients", null],
         ["/boys", "Dads & Kids", null],
-        ["/business/popup", "Pop-up days", null],
+        ["/fitness/popup", "Pop-up days", null],
         ["/tasks", "Tasks", null],
         ["/schedule", "Schedule", null],
         ["/business/pipeline", "Leads", null],

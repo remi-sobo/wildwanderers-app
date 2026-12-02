@@ -4,7 +4,18 @@ import { NextResponse, type NextRequest } from "next/server";
 // Paths reachable without a session. The inquiry alert endpoint is called
 // server-to-server by the marketing site and checks its own shared secret.
 // The pop-up waiver page is opened from a QR by guests with no account.
-const PUBLIC_PREFIXES = ["/login", "/forgot-password", "/auth", "/api/inquiries/alert", "/popup/sign"];
+// The messaging routes each carry their own proof: the cron its secret, the
+// Resend webhook its signature, the unsubscribe page its signed link.
+const PUBLIC_PREFIXES = [
+  "/login",
+  "/forgot-password",
+  "/auth",
+  "/api/inquiries/alert",
+  "/popup/sign",
+  "/api/cron/messages",
+  "/api/webhooks/resend",
+  "/unsubscribe",
+];
 
 function isPublic(pathname: string) {
   return PUBLIC_PREFIXES.some(
