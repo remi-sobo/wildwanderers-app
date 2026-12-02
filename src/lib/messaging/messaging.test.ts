@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { checkSchedule, isQuietHours } from "./quiet-hours";
 import { countPlan, parseAllowlist, planRecipients, TEST_MODE_HOLD, type Contact } from "./recipients";
-import { renderEmail, siteLabel } from "./render";
+import { baseUrl, renderEmail, siteLabel } from "./render";
 import { statusesReplacedBy, statusForEvent, verifyResendSignature } from "./resend-webhook";
 import { readUnsubscribeToken, signUnsubscribeToken } from "./unsubscribe-token";
 import { dateToZonedInput, findPlaceholder, formatInZone, zonedInputToDate } from "./zone-time";
@@ -98,6 +98,19 @@ describe("renderEmail", () => {
     expect(out.html).toContain(">wildwanderers.life</a>");
     expect(out.text).toContain("Unsubscribe: https://app.test/unsubscribe/tok\nStrong hands, soft hearts. · wildwanderers.life");
     expect(siteLabel("https://wildwanderers.life/")).toBe("wildwanderers.life");
+  });
+});
+
+describe("baseUrl", () => {
+  it("adds https:// when a setting leaves it out, so email links work", () => {
+    expect(baseUrl("app.wildwanderers.life", "https://x.test")).toBe("https://app.wildwanderers.life");
+    expect(baseUrl(" app.wildwanderers.life/ ", "https://x.test")).toBe("https://app.wildwanderers.life");
+  });
+  it("leaves a full URL alone and falls back when empty", () => {
+    expect(baseUrl("https://app.wildwanderers.life/", "https://x.test")).toBe("https://app.wildwanderers.life");
+    expect(baseUrl("http://localhost:3000", "https://x.test")).toBe("http://localhost:3000");
+    expect(baseUrl("", "https://x.test")).toBe("https://x.test");
+    expect(baseUrl(undefined, "https://x.test")).toBe("https://x.test");
   });
 });
 

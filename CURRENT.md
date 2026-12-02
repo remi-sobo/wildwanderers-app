@@ -5,7 +5,7 @@ newest at the top. This is the fast answer to "where are we."
 
 ## Status
 Exercise library, Phase A on branch claude/jovial-murdock-7e646e,
-2026-12-02 (not pushed, not deployed, migrations 20261130000004 and
+2026-12-02 (PR #30 open, not deployed, migrations 20261130000004 and
 20261130000005 not applied anywhere): exercise_library gains the clip
 library tags (slug, areas, muscles, level, sides, substitution, clip and
 poster paths); it was extended, not replaced. The spec's workouts and
@@ -19,8 +19,8 @@ against a real database or on a phone. See
 specs/WW_Library_Builder_Content_Spec.md. Next: A3 browse, then the
 player (Phase B), each on Remi's go.
 
-Email messaging and pop-ups in Fitness, on branch feature/email-messaging,
-2026-11-30 (not pushed, not deployed, migrations not applied anywhere):
+Email messaging and pop-ups in Fitness, merged (#28) and live, 2026-12-02,
+in test mode (MESSAGING_TEST_ONLY_TO is set, nothing reaches the list):
 Gabe writes, tests, schedules and sends email to the pop-up list or
 clients from Fitness, Email, and sees who opened. One send path
 (src/lib/messaging/sendEmail.ts): it drops anyone unsubscribed at send
@@ -33,17 +33,23 @@ bounced. Scheduling is refused 9pm to 8am Pacific. The outbound tables
 are owner read-only; every write goes app-side through the service role.
 Pop-ups moved from /business/popup to /fitness/popup with 301s. The next
 pop-up days are Sunday Dec 6 and Sunday Dec 20 (a data migration; the
-date was never in code). A Dec 6 draft is seeded, start time blank.
-Resend is the only send path (no Google Workspace send). SMS waits on
-Twilio. Before it can go live: apply the three 20261130 migrations, set
-MESSAGES_FROM (a verified-domain sender), WW_REPLY_TO, UNSUBSCRIBE_SECRET,
-CRON_SECRET, RESEND_WEBHOOK_SECRET in Vercel, add the Resend webhook and
-turn on open tracking for the domain, confirm the Vercel plan allows a
-five-minute cron, then run the six done-when checks with
-MESSAGING_TEST_ONLY_TO set. The new screens have not been opened in a
-browser yet. Local SQL tests now need Postgres 16 (brew, PG_BIN and
-LC_ALL=en_US.UTF-8). Next: the exercise library (Phase A of
-WW_Library_Builder_Content_Spec), on its own branch.
+date was never in code). A Dec 6 draft is in Fitness, Email,
+8:00 to 9:30, no blanks, not sent.
+Resend is the only send path (no Google Workspace send).
+Cron path: the Vercel cron in vercel.json (the team is on Pro), seen
+running every five minutes. Checked live: a test send delivered, the
+delivered status came back through the webhook, a scheduled message went
+out on the next cron run, pop-ups under Fitness with the old URL
+redirecting, phone-size screens. The production Supabase service role key
+was another project's and was replaced on 2026-12-02. Open: the
+unsubscribe link went out without https:// (fixed in Messaging 9, not yet
+deployed), so unsubscribe and the skip after it are not checked; opens
+cannot register until the links CNAME for wildwanderers.life verifies in
+Resend; NEXT_PUBLIC_APP_URL in Vercel needs https:// (password reset
+links, inquiry alerts and the waiver QR read it too). Then remove
+MESSAGING_TEST_ONLY_TO and redeploy for Gabe to send. SMS waits on
+Twilio. Local SQL tests need Postgres 16 (brew, PG_BIN and
+LC_ALL=en_US.UTF-8).
 
 Schedule one-day moves, Phase 4b on branch, 2026-10-22: dragging or
 resizing a repeating block moves just that day (schedule_block_overrides),
