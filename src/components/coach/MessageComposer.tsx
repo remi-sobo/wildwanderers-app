@@ -241,7 +241,7 @@ export function MessageComposer({
         <p className="mt-4 text-[14px] font-medium text-forest-deep" aria-live="polite">
           {count
             ? `${willGet} will get this · ${count.unsubscribedSkipped} unsubscribed skipped${count.held > 0 ? ` · ${count.held} held by test mode` : ""}`
-            : "Counting who gets this."}
+            : "The list could not be counted just now. Reload the page to try again."}
         </p>
         {audience !== "popup_list" && clientsWithoutEmail > 0 ? (
           <p className="mt-1 text-[13px] text-[color:var(--color-text-muted)]">
