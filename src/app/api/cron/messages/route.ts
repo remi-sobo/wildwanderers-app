@@ -65,6 +65,8 @@ export async function GET(request: Request) {
     let sent = 0;
     let failed = 0;
     let held = 0;
+    // Could not start or finish cleanly this run; tried again on the next.
+    let busy = 0;
     const quiet = isQuietHours(new Date(now));
     for (const row of (due ?? []) as { id: string; scheduled_for: string }[]) {
       if (quiet && now - new Date(row.scheduled_for).getTime() > LATE_MS) {
@@ -82,15 +84,16 @@ export async function GET(request: Request) {
           .update({ status: "failed", updated_at: new Date().toISOString() })
           .eq("id", row.id)
           .eq("status", "scheduled");
-      }
+      } else if (res.result === "busy") busy += 1;
     }
     for (const row of (stale ?? []) as { id: string }[]) {
       const res = await sendMessage(row.id, { resumeStale: true });
       if (res.result === "sent") sent += 1;
       else if (res.result === "failed") failed += 1;
+      else if (res.result === "busy") busy += 1;
     }
 
-    return Response.json({ ok: true, sent, failed, held });
+    return Response.json({ ok: true, sent, failed, held, busy });
   } catch {
     console.error("[cron/messages] run failed");
     return Response.json({ ok: false }, { status: 500 });

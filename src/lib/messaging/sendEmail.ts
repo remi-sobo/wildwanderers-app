@@ -111,6 +111,8 @@ export class ListReadError extends Error {
 
 export const LIST_READ_FAILED = "The list could not be read just now, so nothing was sent. Try again in a minute.";
 
+export const RESULTS_UNREAD = "The send ran, but its results could not be read just now. Check back in a few minutes before sending again.";
+
 const USERS_PER_PAGE = 1000;
 const MAX_USER_PAGES = 50;
 
@@ -281,11 +283,22 @@ export async function sendMessage(
   const { data: claimed } = await claim.select("id");
   if (!claimed || claimed.length === 0) return outcome("busy", "This message is already being sent.");
 
+  // Until the first email leaves, any read or write that fails hands the
+  // claim back: the message returns to where it was and nothing goes out.
+  // "busy", not "failed": a scheduled message keeps its place and is tried
+  // again on the next cron run instead of dropping off.
+  const handBack = async (): Promise<SendOutcome> => {
+    await admin
+      .from("outbound_messages")
+      .update({ status: retrying ? "sent" : message.status, updated_at: new Date().toISOString() })
+      .eq("id", messageId)
+      .eq("status", "sending");
+    return outcome("busy", LIST_READ_FAILED);
+  };
+
   // Who gets it. A retry adds nobody: it only works through the rows that
   // are already there. Otherwise rows written by an earlier run stay as they
   // are, so nobody who already got it gets it again.
-  // Both lists are read before any row is written. If either read fails, the
-  // claim is handed back and nothing goes out.
   let plan: PlannedRecipient[] = [];
   let gone: string[] = [];
   try {
@@ -294,56 +307,63 @@ export async function sendMessage(
     }
     gone = await unsubscribedEmails(admin, message.org_id);
   } catch {
-    await admin
-      .from("outbound_messages")
-      .update({ status: retrying ? "sent" : message.status, updated_at: new Date().toISOString() })
-      .eq("id", messageId)
-      .eq("status", "sending");
-    // "busy", not "failed": the message keeps its place, so a scheduled one
-    // is tried again on the next cron run instead of dropping off.
-    return outcome("busy", LIST_READ_FAILED);
+    return handBack();
   }
+  const inPlan = new Set(plan.map((p) => p.email));
   if (!retrying) {
     if (!resuming) {
       // The audience may have been changed since an earlier attempt. Anyone
       // still waiting from that attempt who is not in today's audience is
       // dropped, so the message only reaches the people now picked.
-      const inPlan = new Set(plan.map((p) => p.email));
-      const { data: waiting } = await admin
+      const { data: waiting, error: waitingError } = await admin
         .from("outbound_message_recipients")
         .select("id, email")
         .eq("message_id", messageId)
         .in("status", ["queued", "failed"]);
+      if (waitingError) return handBack();
       const leftover = ((waiting ?? []) as { id: string; email: string }[]).filter((r) => !inPlan.has(r.email));
       if (leftover.length > 0) {
-        await admin.from("outbound_message_recipients").delete().in("id", leftover.map((r) => r.id));
+        const { error: dropError } = await admin
+          .from("outbound_message_recipients")
+          .delete()
+          .in("id", leftover.map((r) => r.id));
+        if (dropError) return handBack();
       }
     }
     if (plan.length > 0) {
-      await admin.from("outbound_message_recipients").upsert(
+      const { error: planError } = await admin.from("outbound_message_recipients").upsert(
         plan.map((p) => ({ ...p, org_id: message.org_id, message_id: messageId })),
         { onConflict: "message_id,email", ignoreDuplicates: true },
       );
+      if (planError) return handBack();
     }
   }
 
   // The unsubscribe check, again, against the rows themselves: someone who
   // unsubscribed after an earlier attempt is skipped on this one.
+  const goneSet = new Set(gone.map(normalizeEmail));
   if (gone.length > 0) {
-    await admin
+    const { error: skipError } = await admin
       .from("outbound_message_recipients")
       .update({ status: "skipped_unsubscribed", error: null, updated_at: nowIso })
       .eq("message_id", messageId)
       .in("status", ["queued", "failed"])
       .in("email", gone);
+    if (skipError) return handBack();
   }
 
-  const { data: pendingRows } = await admin
+  const { data: pendingRows, error: pendingError } = await admin
     .from("outbound_message_recipients")
     .select("id, email, status")
     .eq("message_id", messageId)
     .in("status", ["queued", "failed"]);
-  let pending = (pendingRows ?? []) as { id: string; email: string; status: string }[];
+  if (pendingError) return handBack();
+  // The rows say who is waiting. The lists in hand have the last word: nobody
+  // unsubscribed is sent to, and on a fresh send nobody outside today's
+  // audience is, whatever the rows say.
+  let pending = ((pendingRows ?? []) as { id: string; email: string; status: string }[]).filter(
+    (r) => !goneSet.has(normalizeEmail(r.email)) && (retrying || resuming || inPlan.has(r.email)),
+  );
 
   // Test mode holds everyone off the list, including rows from an earlier run.
   if (config.testOnlyTo.size > 0) {
@@ -403,14 +423,26 @@ export async function sendMessage(
     const at = new Date().toISOString();
     if (ids) {
       const sentIds = ids;
-      await Promise.all(
-        chunk.map((r, n) =>
-          admin
-            .from("outbound_message_recipients")
-            .update({ status: "sent", provider_id: sentIds[n], error: null, updated_at: at })
-            .eq("id", r.id),
-        ),
-      );
+      // Resend has these. If the rows cannot be marked sent, a later run
+      // would see them as still waiting, so try hard, then stop the run.
+      let marked = false;
+      for (let attempt = 0; attempt < 3 && !marked; attempt += 1) {
+        const results = await Promise.all(
+          chunk.map((r, n) =>
+            admin
+              .from("outbound_message_recipients")
+              .update({ status: "sent", provider_id: sentIds[n], error: null, updated_at: at })
+              .eq("id", r.id),
+          ),
+        );
+        marked = results.every((r) => !r.error);
+      }
+      if (!marked) {
+        // Left as 'sending'. The cron's resume sends the same batch with the
+        // same key, which Resend drops as a repeat, and marks the rows then.
+        console.error("[messaging/sendEmail] sent rows could not be marked", chunk.length);
+        return outcome("busy", RESULTS_UNREAD);
+      }
     } else {
       await admin
         .from("outbound_message_recipients")
@@ -423,7 +455,13 @@ export async function sendMessage(
   }
 
   // The message's own status comes from what the rows say happened.
-  const { data: finalRows } = await admin.from("outbound_message_recipients").select("status").eq("message_id", messageId);
+  const { data: finalRows, error: finalError } = await admin
+    .from("outbound_message_recipients")
+    .select("status")
+    .eq("message_id", messageId);
+  // No rows read is not "nobody was sent to". Left as 'sending' so the cron
+  // picks it up and settles the status from the rows.
+  if (finalError) return outcome("busy", RESULTS_UNREAD);
   const statuses = ((finalRows ?? []) as { status: string }[]).map((r) => r.status);
   const sent = statuses.filter((s) => SENT_STATUSES.includes(s)).length;
   const failed = statuses.filter((s) => s === "failed" || s === "bounced").length;

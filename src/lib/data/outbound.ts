@@ -116,10 +116,15 @@ export async function getPickablePeople(orgId: string): Promise<{ people: Pickab
     // Only this org's client logins are kept from the page.
     const { data: orgProfiles } = await admin.from("profiles").select("id").eq("org_id", orgId);
     const inOrg = new Set(((orgProfiles ?? []) as { id: string }[]).map((p) => p.id));
-    emails = await emailsForUsers(
-      admin,
-      withLogin.map((c) => c.user_id as string).filter((uid) => inOrg.has(uid)),
-    );
+    // A failed read leaves clients out of the picker. It never breaks the page.
+    try {
+      emails = await emailsForUsers(
+        admin,
+        withLogin.map((c) => c.user_id as string).filter((uid) => inOrg.has(uid)),
+      );
+    } catch {
+      emails = new Map();
+    }
   }
   let clientsWithoutEmail = clientRows.length - withLogin.length;
   for (const c of withLogin) {
