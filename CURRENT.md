@@ -4,6 +4,21 @@ A running log of where the build is. Update it at the end of every work session,
 newest at the top. This is the fast answer to "where are we."
 
 ## Status
+Exercise library, Phase A on branch claude/jovial-murdock-7e646e,
+2026-12-02 (not pushed, not deployed, migrations 20261130000004 and
+20261130000005 not applied anywhere): exercise_library gains the clip
+library tags (slug, areas, muscles, level, sides, substitution, clip and
+poster paths); it was extended, not replaced. The spec's workouts and
+workout_items are circuits and circuit_items, because workouts already
+means a plan day. Clips live in the private movement-clips bucket and are
+read through one-hour signed links minted on the server. Add movement has
+a Clip library card, and /fitness/movements/import loads a CSV with its
+clips after a dry run. The Grizzly is seeded with its nine movements but
+no items: the round order is still needed from Remi. Not yet checked
+against a real database or on a phone. See
+specs/WW_Library_Builder_Content_Spec.md. Next: A3 browse, then the
+player (Phase B), each on Remi's go.
+
 Email messaging and pop-ups in Fitness, on branch feature/email-messaging,
 2026-11-30 (not pushed, not deployed, migrations not applied anywhere):
 Gabe writes, tests, schedules and sends email to the pop-up list or
