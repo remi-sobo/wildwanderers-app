@@ -20,6 +20,14 @@ export type RenderInput = {
 
 export type Rendered = { html: string; text: string };
 
+// A base URL from a setting, made safe to put in an email. A setting typed
+// without https:// would turn every link built on it into a dead one.
+export function baseUrl(raw: string | undefined | null, fallback: string): string {
+  const value = String(raw ?? "").trim().replace(/\/+$/, "");
+  if (!value) return fallback;
+  return /^https?:\/\//i.test(value) ? value : `https://${value}`;
+}
+
 export function escapeHtml(s: string): string {
   return String(s ?? "")
     .replace(/&/g, "&amp;")

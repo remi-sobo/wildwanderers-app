@@ -2,7 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { auditLog } from "@/lib/audit/log";
-import { renderEmail } from "@/lib/messaging/render";
+import { baseUrl, renderEmail } from "@/lib/messaging/render";
 import { signUnsubscribeToken } from "@/lib/messaging/unsubscribe-token";
 import { findPlaceholder } from "@/lib/messaging/zone-time";
 import {
@@ -81,8 +81,8 @@ function readConfig(): { ok: true; config: Config } | { ok: false; error: string
       from,
       replyTo: process.env.WW_REPLY_TO || null,
       unsubscribeSecret,
-      appUrl: (process.env.NEXT_PUBLIC_APP_URL || DEFAULT_APP_URL).replace(/\/$/, ""),
-      siteUrl: (process.env.NEXT_PUBLIC_MARKETING_URL || DEFAULT_SITE_URL).replace(/\/$/, ""),
+      appUrl: baseUrl(process.env.NEXT_PUBLIC_APP_URL, DEFAULT_APP_URL),
+      siteUrl: baseUrl(process.env.NEXT_PUBLIC_MARKETING_URL, DEFAULT_SITE_URL),
       testOnlyTo: parseAllowlist(process.env.MESSAGING_TEST_ONLY_TO),
     },
   };

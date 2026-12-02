@@ -46,7 +46,7 @@ export async function GET(request: Request) {
     const admin = createAdminClient();
     const now = Date.now();
 
-    const [{ data: due }, { data: stale }] = await Promise.all([
+    const [{ data: due, error: dueError }, { data: stale, error: staleError }] = await Promise.all([
       admin
         .from("outbound_messages")
         .select("id, scheduled_for")
@@ -61,6 +61,12 @@ export async function GET(request: Request) {
         .lt("updated_at", new Date(now - STALE_MS).toISOString())
         .limit(MAX_PER_RUN),
     ]);
+    // A list that could not be read is not an empty one: say so, so a broken
+    // key or an outage shows up as failed runs instead of quiet successes.
+    if (dueError || staleError) {
+      console.error("[cron/messages] could not read messages");
+      return Response.json({ ok: false }, { status: 500 });
+    }
 
     let sent = 0;
     let failed = 0;

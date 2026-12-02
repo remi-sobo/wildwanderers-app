@@ -8,6 +8,7 @@ import {
   getPickablePeople,
   type RecipientRow,
 } from "@/lib/data/outbound";
+import { baseUrl } from "@/lib/messaging/render";
 import { previewAudience, testModeList } from "@/lib/messaging/sendEmail";
 import { formatInZone } from "@/lib/messaging/zone-time";
 import { MessageComposer } from "@/components/coach/MessageComposer";
@@ -67,7 +68,7 @@ export default async function EmailMessagePage({ params }: { params: Promise<{ i
           initialCount={initialCount}
           myEmail={email}
           testOnlyTo={testModeList()}
-          siteUrl={(process.env.NEXT_PUBLIC_MARKETING_URL || "https://wildwanderers.life").replace(/\/$/, "")}
+          siteUrl={baseUrl(process.env.NEXT_PUBLIC_MARKETING_URL, "https://wildwanderers.life")}
         />
       </div>
     );
