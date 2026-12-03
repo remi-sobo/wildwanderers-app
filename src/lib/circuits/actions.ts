@@ -8,7 +8,14 @@ import { getMyClient } from "@/lib/data/training";
 import { getPlayableCircuit } from "@/lib/data/circuits";
 import { auditLog } from "@/lib/audit/log";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { CLIP_BUCKET, MAX_CLIP_BYTES, outdoorClipPath, type OutdoorClipKind } from "@/lib/exercises/library";
+import {
+  CLIP_BUCKET,
+  MAX_CLIP_BYTES,
+  MUSIC_TRACKS,
+  musicPath,
+  outdoorClipPath,
+  type OutdoorClipKind,
+} from "@/lib/exercises/library";
 import { buildTimeline, wholeMinutes, type CircuitFormat } from "@/lib/circuits/timeline";
 import { FOCUS_LABEL, readParams } from "@/lib/quick/rules";
 
@@ -71,6 +78,32 @@ export async function createOutdoorClipTicket(kind: OutdoorClipKind, sizeBytes: 
     orgId: profile.org_id,
     action: `outdoor_clip.upload_${kind}`,
     entityTable: "storage.objects",
+  });
+  return { ok: true, path, token: data.token };
+}
+
+// The same, for one of the org's music tracks (slot 1 to 3).
+export async function createMusicTicket(slot: number, sizeBytes: number): Promise<OutdoorTicket> {
+  const { profile } = await requireOwnerOrCoach();
+  if (!profile.org_id) return { ok: false, error: "Your account is not attached to an org yet." };
+  if (!Number.isInteger(slot) || slot < 1 || slot > MUSIC_TRACKS.length) {
+    return { ok: false, error: "Could not start the upload. Try again." };
+  }
+  if (!Number.isFinite(sizeBytes) || sizeBytes <= 0) return { ok: false, error: "That file looked empty." };
+  if (sizeBytes > MAX_CLIP_BYTES) return { ok: false, error: "That track is over 25MB. Export it as a smaller MP3." };
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return { ok: false, error: "Uploads are not set up yet." };
+
+  const path = musicPath(profile.org_id, slot)!;
+  const admin = createAdminClient();
+  const { data, error } = await admin.storage.from(CLIP_BUCKET).createSignedUploadUrl(path, { upsert: true });
+  if (error || !data) return { ok: false, error: "Could not start the upload. Try again." };
+
+  await auditLog({
+    actorId: profile.id,
+    orgId: profile.org_id,
+    action: "player_music.upload",
+    entityTable: "storage.objects",
+    metadata: { slot },
   });
   return { ok: true, path, token: data.token };
 }

@@ -257,6 +257,7 @@ end $$;
 -- (migration 20261130000005_movement_clips_bucket)
 do $$ begin
   assert (select not public from storage.buckets where id = 'movement-clips'), '8: movement-clips is private';
+  assert (select allowed_mime_types @> array['video/mp4', 'image/jpeg', 'audio/mpeg'] from storage.buckets where id = 'movement-clips'), '8: it takes clips, posters and music';
   assert (select count(*) from pg_policies
           where schemaname = 'storage' and tablename = 'objects'
             and (coalesce(qual, '') || coalesce(with_check, '')) like '%movement-clips%') = 0,

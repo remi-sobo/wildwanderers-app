@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth/require-user";
 import { getPlayableCircuit } from "@/lib/data/circuits";
-import { getOutdoorClips } from "@/lib/circuits/outdoor-clips";
+import { getPlayerMedia } from "@/lib/circuits/outdoor-clips";
 import { WorkoutPlayer } from "@/components/player/WorkoutPlayer";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +24,7 @@ export default async function WorkoutPage({
   const { profile } = await requireUser();
   const circuit = await getPlayableCircuit(id);
   if (!circuit) notFound();
-  const outdoor = await getOutdoorClips(profile.org_id);
+  const media = await getPlayerMedia(profile.org_id);
 
   const isClient = profile.role === "client";
   return (
@@ -32,7 +32,8 @@ export default async function WorkoutPage({
       circuit={circuit}
       backHref={isClient ? "/training" : "/fitness/workouts"}
       canLog={isClient}
-      outdoor={outdoor}
+      outdoor={{ introUrl: media.introUrl, outroUrl: media.outroUrl }}
+      music={media.music.map((m) => m.url)}
       startOutside={outside === "1"}
     />
   );

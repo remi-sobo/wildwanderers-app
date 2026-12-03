@@ -100,6 +100,13 @@ export function outdoorClipPath(orgId: string, kind: OutdoorClipKind): string {
   return `${orgId}/${OUTDOOR_CLIPS[kind]}`;
 }
 
+// The org's music for the player: up to three tracks it plays in turn.
+export const MUSIC_TRACKS = ["_music-1.mp3", "_music-2.mp3", "_music-3.mp3"] as const;
+export function musicPath(orgId: string, slot: number): string | null {
+  const name = MUSIC_TRACKS[slot - 1];
+  return name ? `${orgId}/${name}` : null;
+}
+
 // A stored path is only ever signed for the org that owns its folder.
 export function pathBelongsToOrg(path: string, orgId: string): boolean {
   if (!orgId || path.includes("..")) return false;

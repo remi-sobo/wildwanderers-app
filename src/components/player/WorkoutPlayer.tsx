@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Leaf, Pause, Play, Repeat2, SkipBack, SkipForward, Volume2, VolumeX, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Leaf, Music, Pause, Play, Repeat2, SkipBack, SkipForward, Volume2, VolumeX, X } from "lucide-react";
 import {
   buildCues,
   buildTimeline,
@@ -16,6 +17,7 @@ import {
 } from "@/lib/circuits/timeline";
 import { logCircuitCompletion } from "@/lib/circuits/actions";
 import type { PlayableCircuit, PlayableClip, PlayableMove } from "@/lib/data/circuits";
+import { EQUIPMENT_LABEL, isEquipment } from "@/lib/exercises/library";
 
 // The in-app workout player: the approved Grizzly video's screen, run live
 // from a circuit instead of a rendered file.
@@ -45,6 +47,18 @@ const TONES: Record<CueKind, { hz: number; ms: number }[]> = {
 
 // "opening" and "closing" are the org's own intro and outro to camera, played
 // with sound around an outdoor workout. The clock never runs during them.
+// Music sits well under the beeps, lower still under the coach's voice.
+const MUSIC_KEY = "ww.player.music";
+const MUSIC_LEVEL = 0.35;
+const MUSIC_UNDER_VOICE = 0.12;
+
+// The overlay is drawn in units of a 1920th of the screen (see the running
+// view). The floor keeps it readable on a phone held upright.
+const STAGE = { "--u": "max(min(100vw / 1920, 100vh / 1080), 0.34px)" } as React.CSSProperties;
+const u = (n: number) => `calc(${n} * var(--u))`;
+// The ring's circumference in the overlay's own 256 unit drawing.
+const RING = 2 * Math.PI * 116;
+
 type Phase = "intro" | "opening" | "running" | "closing" | "done";
 
 export type OutdoorClips = { introUrl: string | null; outroUrl: string | null };
@@ -62,6 +76,7 @@ export function WorkoutPlayer({
   canLog,
   outdoor,
   startOutside = false,
+  music = [],
 }: {
   circuit: PlayableCircuit;
   backHref: string;
@@ -71,6 +86,8 @@ export function WorkoutPlayer({
   outdoor?: OutdoorClips;
   // True when the workout was built for outside, which turns the switch on.
   startOutside?: boolean;
+  // Signed links to the org's music tracks, played in turn under the workout.
+  music?: string[];
 }) {
   const [useSub, setUseSub] = useState(false);
   const timeline = useMemo(
@@ -118,6 +135,12 @@ export function WorkoutPlayer({
     setOutside(value);
   }, []);
 
+  // A play() the phone refused needs a tap. One that was merely interrupted
+  // (the X paused it mid-load) does not.
+  const tapIfBlocked = useCallback((e: unknown) => {
+    if ((e as { name?: string } | null)?.name === "NotAllowedError") setNeedsTap(true);
+  }, []);
+
   const playBookend = useCallback((url: string) => {
     const v = bookendRef.current;
     if (!v) return;
@@ -125,8 +148,8 @@ export function WorkoutPlayer({
     v.src = url;
     v.muted = false;
     v.currentTime = 0;
-    v.play().catch(() => setNeedsTap(true));
-  }, []);
+    v.play().catch(tapIfBlocked);
+  }, [tapIfBlocked]);
   const stopBookend = useCallback(() => {
     const v = bookendRef.current;
     if (!v) return;
@@ -135,6 +158,125 @@ export function WorkoutPlayer({
     v.load();
     setNeedsTap(false);
   }, []);
+  // ── Music ──────────────────────────────────────────────────
+  // The org's tracks, played in turn under the workout. One <audio> element,
+  // started by the Start tap (phones only allow sound that a tap began) and
+  // routed through a gain node, because phones ignore an element's own
+  // volume. It has its own switch, separate from the beeps.
+  const hasMusic = music.length > 0;
+  const [musicOn, setMusicOn] = useState(true);
+  const musicOnRef = useRef(true);
+  const musicRef = useRef<HTMLAudioElement>(null);
+  const musicGainRef = useRef<GainNode | null>(null);
+  const musicIndexRef = useRef(0);
+  const musicLevelRef = useRef(MUSIC_LEVEL);
+  // Tracks that failed in a row. Once every track has failed (an expired
+  // link, a missing file) the music stops trying instead of looping.
+  const musicErrorsRef = useRef(0);
+  const musicBlockedRef = useRef(false);
+
+  // Remember the last choice on this device.
+  useEffect(() => {
+    try {
+      const on = window.localStorage.getItem(MUSIC_KEY) !== "0";
+      musicOnRef.current = on;
+      setMusicOn(on);
+    } catch {
+      // Private mode: music starts on.
+    }
+  }, []);
+
+  const setMusicLevel = useCallback((level: number, seconds: number) => {
+    musicLevelRef.current = level;
+    const ctx = audioRef.current;
+    const gain = musicGainRef.current;
+    if (ctx && gain) {
+      const t = ctx.currentTime;
+      gain.gain.cancelScheduledValues(t);
+      gain.gain.setValueAtTime(gain.gain.value, t);
+      gain.gain.linearRampToValueAtTime(level, t + Math.max(0.05, seconds));
+    } else if (musicRef.current) {
+      musicRef.current.volume = level;
+    }
+  }, []);
+
+  const playMusic = useCallback(() => {
+    const el = musicRef.current;
+    if (!el || !musicOnRef.current || music.length === 0 || musicBlockedRef.current) return;
+    if (!el.src) el.src = music[musicIndexRef.current % music.length];
+    el.play().catch(() => {});
+  }, [music]);
+  const pauseMusic = useCallback(() => {
+    musicRef.current?.pause();
+  }, []);
+
+  // Called from inside the Start tap. Wires the element to the gain node once,
+  // picks a track to open with, and starts it at the given level.
+  const startMusic = useCallback(
+    (level: number) => {
+      const el = musicRef.current;
+      const ctx = audioRef.current;
+      if (!el || music.length === 0) return;
+      if (ctx && !musicGainRef.current) {
+        try {
+          const gain = ctx.createGain();
+          // Set before anything plays, so it never opens at full volume.
+          gain.gain.value = level;
+          ctx.createMediaElementSource(el).connect(gain).connect(ctx.destination);
+          musicGainRef.current = gain;
+        } catch {
+          // Already wired, or not supported: the element's own volume is used.
+        }
+      }
+      if (!musicGainRef.current) {
+        // No gain node. Some phones also ignore an element's own volume, and
+        // music at full volume over the beeps and the coach is worse than none.
+        el.volume = 0.5;
+        if (el.volume !== 0.5) {
+          musicBlockedRef.current = true;
+          return;
+        }
+      }
+      musicErrorsRef.current = 0;
+      musicIndexRef.current = Math.floor(Math.random() * music.length);
+      el.src = music[musicIndexRef.current];
+      setMusicLevel(level, 0.05);
+      playMusic();
+    },
+    [music, setMusicLevel, playMusic],
+  );
+
+  const nextTrack = useCallback(() => {
+    const el = musicRef.current;
+    if (!el || music.length === 0) return;
+    musicIndexRef.current = (musicIndexRef.current + 1) % music.length;
+    el.src = music[musicIndexRef.current];
+    if (musicOnRef.current) el.play().catch(() => {});
+  }, [music]);
+
+  const onMusicError = useCallback(() => {
+    musicErrorsRef.current += 1;
+    if (musicErrorsRef.current >= music.length) {
+      musicBlockedRef.current = true;
+      return;
+    }
+    nextTrack();
+  }, [music.length, nextTrack]);
+  const onMusicPlaying = useCallback(() => {
+    musicErrorsRef.current = 0;
+  }, []);
+
+  // Let the music go quietly, then stop it.
+  const fadeOutMusic = useCallback(
+    (seconds: number) => {
+      setMusicLevel(0, seconds);
+      window.setTimeout(() => {
+        if (musicLevelRef.current === 0) pauseMusic();
+      }, seconds * 1000 + 100);
+    },
+    [setMusicLevel, pauseMusic],
+  );
+
   const [elapsed, setElapsed] = useState(0);
   const [paused, setPaused] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -206,12 +348,14 @@ export function WorkoutPlayer({
     }
     // The workout is done and logged either way; the outro is a send-off.
     if (outsideRef.current && outdoor?.outroUrl) {
+      fadeOutMusic(5);
       setPhase("closing");
       playBookend(outdoor.outroUrl);
     } else {
+      fadeOutMusic(2);
       setPhase("done");
     }
-  }, [timeline, canLog, circuit.id, releaseScreen, outdoor, playBookend]);
+  }, [timeline, canLog, circuit.id, releaseScreen, outdoor, playBookend, fadeOutMusic]);
 
   const endClosing = useCallback(() => {
     stopBookend();
@@ -254,6 +398,7 @@ export function WorkoutPlayer({
   useEffect(
     () => () => {
       releaseScreen();
+      musicRef.current?.pause();
       audioRef.current?.close().catch(() => {});
     },
     [releaseScreen],
@@ -278,10 +423,12 @@ export function WorkoutPlayer({
     setPaused(false);
     if (outsideRef.current && outdoor?.introUrl) {
       // Played from inside this tap, which is what lets it start with sound.
+      startMusic(MUSIC_UNDER_VOICE);
       setPhase("opening");
       playBookend(outdoor.introUrl);
       return;
     }
+    startMusic(MUSIC_LEVEL);
     // No intro to play, but an outro is coming: touch the video element now,
     // inside the tap, so it is allowed to play with sound later.
     if (outsideRef.current && outdoor?.outroUrl && bookendRef.current) {
@@ -295,7 +442,7 @@ export function WorkoutPlayer({
     runStartRef.current = performance.now();
     holdScreen();
     setPhase("running");
-  }, [holdScreen, outdoor, playBookend]);
+  }, [holdScreen, outdoor, playBookend, startMusic]);
 
   // The intro ended or was skipped: now the clock starts, from zero.
   const beginAfterOpening = useCallback(() => {
@@ -306,8 +453,10 @@ export function WorkoutPlayer({
     lastTickRef.current = -1;
     runStartRef.current = performance.now();
     holdScreen();
+    setMusicLevel(MUSIC_LEVEL, 1.5);
+    playMusic();
     setPhase("running");
-  }, [holdScreen]);
+  }, [holdScreen, setMusicLevel, playMusic]);
 
   const pause = useCallback(() => {
     if (runStartRef.current === null) return;
@@ -315,8 +464,9 @@ export function WorkoutPlayer({
     runStartRef.current = null;
     setElapsed(bankedRef.current);
     setPaused(true);
+    pauseMusic();
     releaseScreen();
-  }, [now, releaseScreen]);
+  }, [now, releaseScreen, pauseMusic]);
 
   const resume = useCallback(() => {
     if (runStartRef.current !== null) return;
@@ -324,8 +474,9 @@ export function WorkoutPlayer({
     lastTickRef.current = bankedRef.current;
     runStartRef.current = performance.now();
     setPaused(false);
+    playMusic();
     holdScreen();
-  }, [holdScreen]);
+  }, [holdScreen, playMusic]);
 
   const skip = useCallback(
     (dir: -1 | 1) => {
@@ -343,6 +494,21 @@ export function WorkoutPlayer({
     [timeline, now, finish],
   );
 
+  const toggleMusic = useCallback(() => {
+    const on = !musicOnRef.current;
+    musicOnRef.current = on;
+    setMusicOn(on);
+    try {
+      window.localStorage.setItem(MUSIC_KEY, on ? "1" : "0");
+    } catch {
+      // Not remembered; it still applies now.
+    }
+    // Only sound while something is actually playing on screen.
+    const live = runStartRef.current !== null || (bookendRef.current ? !bookendRef.current.paused : false);
+    if (on && live) playMusic();
+    else if (!on) pauseMusic();
+  }, [playMusic, pauseMusic]);
+
   const toggleMute = useCallback(() => {
     setMuted((m) => {
       mutedRef.current = !m;
@@ -350,9 +516,68 @@ export function WorkoutPlayer({
     });
   }, []);
 
+  // ── The X ──────────────────────────────────────────────────
+  // Always on screen once a workout has started, the welcome and send-off
+  // included. It stops everything where it is and asks. "Keep going" picks up
+  // exactly there; "End" leaves, and an unfinished workout logs nothing.
+  const router = useRouter();
+  const [asking, setAsking] = useState(false);
+  // What the X interrupted, so "Keep going" restarts only that.
+  const heldRef = useRef({ clock: false, bookend: false, music: false });
+  const askingRef = useRef(false);
+
+  const askToEnd = useCallback(() => {
+    // Already asking: a second press must not forget what was interrupted.
+    if (askingRef.current) return;
+    askingRef.current = true;
+    const v = bookendRef.current;
+    const m = musicRef.current;
+    const bookendPlaying = !!v && !!v.getAttribute("src") && !v.paused;
+    heldRef.current = {
+      clock: runStartRef.current !== null,
+      bookend: bookendPlaying,
+      music: !!m && !m.paused && musicLevelRef.current > 0,
+    };
+    if (heldRef.current.clock) pause();
+    if (bookendPlaying) v!.pause();
+    pauseMusic();
+    setAsking(true);
+  }, [pause, pauseMusic]);
+
+  const keepGoing = useCallback(() => {
+    if (!askingRef.current) return;
+    askingRef.current = false;
+    setAsking(false);
+    const held = heldRef.current;
+    heldRef.current = { clock: false, bookend: false, music: false };
+    // resume() restarts the music itself; otherwise restart it only if it was
+    // playing, and never a track that has already faded to silence.
+    if (held.clock) resume();
+    else if (held.music && musicLevelRef.current > 0) playMusic();
+    if (held.bookend) bookendRef.current?.play().catch(tapIfBlocked);
+  }, [resume, playMusic, tapIfBlocked]);
+
+  const endWorkout = useCallback(() => {
+    pauseMusic();
+    stopBookend();
+    releaseScreen();
+    router.push(backHref);
+  }, [pauseMusic, stopBookend, releaseScreen, router, backHref]);
+
   useEffect(() => {
-    if (phase !== "running") return;
+    if (phase !== "running" && phase !== "opening" && phase !== "closing") return;
     const onKey = (e: KeyboardEvent) => {
+      // While the dialog is up the workout takes no keys; Escape answers it.
+      if (askingRef.current) {
+        if (e.key === "Escape") keepGoing();
+        return;
+      }
+      if (e.key === "Escape") {
+        askToEnd();
+        return;
+      }
+      // The rest are for the workout itself, not the welcome or send-off.
+      if (phase !== "running") return;
       if (e.key === " ") {
         e.preventDefault();
         if (paused) resume();
@@ -362,7 +587,7 @@ export function WorkoutPlayer({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [phase, paused, pause, resume, skip]);
+  }, [phase, paused, pause, resume, skip, askToEnd, keepGoing]);
 
   const state = clockAt(timeline, elapsed);
 
@@ -380,12 +605,68 @@ export function WorkoutPlayer({
   // One video element for the intro and the outro, kept mounted through every
   // phase so the tap on Start covers both.
   const bookendOn = phase === "opening" || phase === "closing";
+  const live = phase === "opening" || phase === "running" || phase === "closing";
   const bookend = (
+    <>
+    {live ? (
+      <button
+        type="button"
+        onClick={askToEnd}
+        aria-label="Close"
+        className="fixed z-[90] flex h-11 w-11 items-center justify-center rounded-full bg-forest-deep/85 text-bone shadow-[0_4px_14px_rgba(0,0,0,.25)] backdrop-blur transition-colors hover:bg-forest-deep"
+        style={
+          phase === "running"
+            ? // Beside the timer block, which holds the corner itself.
+              { ...STAGE, left: `calc(${u(48)} + ${u(300)} + 10px)`, top: `max(${u(48)}, env(safe-area-inset-top))` }
+            : { left: "max(14px, env(safe-area-inset-left))", top: "max(14px, env(safe-area-inset-top))" }
+        }
+      >
+        <X size={20} aria-hidden="true" />
+      </button>
+    ) : null}
+    {asking ? (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="end-workout-title"
+        className="fixed inset-0 z-[95] flex items-center justify-center bg-forest-deep/92 px-6 text-center text-bone"
+      >
+        <div className="flex max-w-md flex-col items-center gap-5">
+          <p id="end-workout-title" className="font-[family-name:var(--font-display)] text-[clamp(30px,5vw,52px)] leading-none">
+            End workout?
+          </p>
+          <p className="text-[14px] text-bone/75">Everything is paused. Keep going and you pick up right where you stopped.</p>
+          <div className="flex flex-wrap items-center justify-center gap-4">
+            <button
+              type="button"
+              onClick={keepGoing}
+              autoFocus
+              className="inline-flex min-h-[52px] items-center gap-2 rounded-full bg-amber px-8 text-[16px] font-semibold text-[#23170c] transition-colors hover:bg-amber-deep"
+            >
+              <Play size={18} aria-hidden="true" />
+              Keep going
+            </button>
+            <button
+              type="button"
+              onClick={endWorkout}
+              className="inline-flex min-h-[52px] items-center rounded-full border border-bone/40 px-8 text-[16px] font-semibold text-bone transition-colors hover:bg-bone/10"
+            >
+              End
+            </button>
+          </div>
+        </div>
+      </div>
+    ) : null}
+    {hasMusic ? (
+      // eslint-disable-next-line jsx-a11y/media-has-caption
+      <audio ref={musicRef} crossOrigin="anonymous" preload="auto" onEnded={nextTrack} onError={onMusicError} onPlaying={onMusicPlaying} className="hidden" />
+    ) : null}
     <div
       className={
         bookendOn ? "fixed inset-0 z-[80] flex items-center justify-center bg-forest-deep" : "pointer-events-none fixed h-px w-px opacity-0"
       }
       aria-hidden={!bookendOn}
+      inert={asking}
     >
       <video
         ref={bookendRef}
@@ -402,7 +683,8 @@ export function WorkoutPlayer({
               type="button"
               onClick={() => {
                 setNeedsTap(false);
-                bookendRef.current?.play().catch(() => setNeedsTap(true));
+                bookendRef.current?.play().catch(tapIfBlocked);
+                if (musicLevelRef.current > 0) playMusic();
               }}
               className="inline-flex min-h-[52px] items-center gap-2 rounded-full bg-amber px-8 text-[16px] font-semibold text-[#23170c] transition-colors hover:bg-amber-deep"
             >
@@ -420,11 +702,20 @@ export function WorkoutPlayer({
         </div>
       ) : null}
     </div>
+    </>
   );
 
   // ── Before the workout ─────────────────────────────────────
   if (phase === "intro" || phase === "opening" || !seg) {
     const empty = timeline.workBlocks === 0;
+    // What to have on hand, from the moves as they will be shown.
+    const gear = [
+      ...new Set(
+        circuit.moves
+          .map((m) => (shown(m, useSub).equipment ?? "").toLowerCase())
+          .filter((e) => isEquipment(e) && e !== "none"),
+      ),
+    ].map((e) => (isEquipment(e) ? EQUIPMENT_LABEL[e].toLowerCase() : e));
     return (
       <>
       {bookend}
@@ -437,6 +728,11 @@ export function WorkoutPlayer({
               <p className="mt-3 text-[15px] text-bone/80">
                 {minutes} min, {timeline.rounds.length} {timeline.rounds.length === 1 ? "round" : "rounds"},{" "}
                 {circuit.format.work_s} seconds on and {circuit.format.rest_s} off.
+              </p>
+            ) : null}
+            {!empty ? (
+              <p className="mt-1 text-[15px] text-bone/80">
+                {gear.length === 0 ? "No equipment needed." : `You will need: ${gear.join(", ")}.`}
               </p>
             ) : null}
           </div>
@@ -471,6 +767,29 @@ export function WorkoutPlayer({
               />
               Use the no-equipment versions
             </label>
+          ) : null}
+
+          {!empty && hasMusic ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-[14px] text-bone/90">Music</span>
+              <div className="inline-flex rounded-full bg-bone/10 p-1" role="group" aria-label="Music">
+                {[true, false].map((want) => (
+                  <button
+                    key={String(want)}
+                    type="button"
+                    aria-pressed={musicOn === want}
+                    onClick={() => {
+                      if (musicOn !== want) toggleMusic();
+                    }}
+                    className={`min-h-[40px] rounded-full px-5 text-[14px] font-semibold transition-colors ${
+                      musicOn === want ? "bg-bone text-forest-deep" : "text-bone/80 hover:text-bone"
+                    }`}
+                  >
+                    {want ? "On" : "Off"}
+                  </button>
+                ))}
+              </div>
+            </div>
           ) : null}
 
           {!empty && hasOutdoorClips ? (
@@ -550,7 +869,8 @@ export function WorkoutPlayer({
   const working = seg.kind === "work";
   const roundNumber = timeline.rounds.indexOf(seg.round) + 1;
   const ringFraction = seg.durationMs > 0 ? state.leftMs / seg.durationMs : 0;
-  const CIRC = 2 * Math.PI * 42;
+  // How far through the current work interval, for the block that fills.
+  const blockFraction = working && seg.durationMs > 0 ? Math.min(1, state.intoMs / seg.durationMs) : 0;
 
   // The clip after the one on screen, loaded ahead of time.
   let nextClip: PlayableClip | null = null;
@@ -577,7 +897,11 @@ export function WorkoutPlayer({
   return (
     <>
     {bookend}
-    <div className="fixed inset-0 z-[70] select-none overflow-hidden bg-[#efe6d6] text-ink">
+    <div
+      className="fixed inset-0 z-[70] select-none overflow-hidden bg-[#efe6d6] text-ink"
+      style={STAGE}
+      inert={asking}
+    >
       {/* The clip: the move being done, or the one coming up. */}
       {clip?.clipUrl ? (
         <video
@@ -615,81 +939,132 @@ export function WorkoutPlayer({
         />
       ) : null}
 
+      {/* Everything below is the approved Grizzly overlay
+          (Videos/_app_media/grizzly-overlay.html), ported element for element.
+          That file is drawn on a 1920 by 1080 frame; here one unit (--u) is a
+          1920th of the screen, so the layout keeps its proportions on any
+          screen and never shrinks below a readable size on a phone. */}
+
+      {/* Rest and get ready: a light veil over the next move's clip. */}
+      {seg.kind === "rest" || seg.kind === "ready" ? <div className="absolute inset-0 bg-bone/[0.18]" /> : null}
+
       {/* Round rest: the forest panel over the next round's first move. */}
       {seg.kind === "round_rest" ? (
-        <div className="absolute inset-0 flex flex-col items-center justify-center bg-forest-deep/92 px-6 text-center text-bone">
-          <p className="font-[family-name:var(--font-display)] text-[clamp(34px,6.5vw,76px)] leading-[1.05]">
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-forest-deep/90 px-6 text-center">
+          <p className="font-[family-name:var(--font-display)] font-semibold leading-[1.05] text-bone" style={{ fontSize: u(120) }}>
             Round {roundNumber} complete
           </p>
-          <p className="mt-2 font-[family-name:var(--font-display)] text-[clamp(17px,2.6vw,30px)] italic text-amber">
+          <p className="font-[family-name:var(--font-display)] italic text-amber" style={{ fontSize: u(56), marginTop: u(26) }}>
             Breathe. Grab some water.
           </p>
           {nextRoundNames.length > 0 ? (
-            <p className="mt-5 text-[clamp(10.5px,1.4vw,15px)] font-semibold uppercase tracking-[0.16em]">
+            <p className="font-bold uppercase tracking-[0.14em] text-bone/85" style={{ fontSize: u(30), marginTop: u(64) }}>
               Round {roundNumber + 1}
-              <span className="mx-2 text-bone/60">·</span>
-              <span className="text-amber">{nextRoundNames.join(" · ")}</span>
+              <span className="mx-[0.6em]">·</span>
+              <b className="font-extrabold text-amber">{nextRoundNames.join("  ·  ")}</b>
             </p>
           ) : null}
         </div>
       ) : null}
 
-      {/* Timer block, top left. Forest when working, amber when resting. */}
+      {/* Timer block, top left. Forest when working, amber otherwise. */}
       <div
-        className="absolute left-[2.5vw] top-[max(2.5vw,env(safe-area-inset-top))] w-[clamp(92px,15.5vw,170px)] overflow-hidden rounded-[10px] shadow-[0_10px_30px_rgba(30,51,31,.28)]"
+        className="absolute z-[5]"
+        style={{ left: u(48), top: `max(${u(48)}, env(safe-area-inset-top))`, width: u(300) }}
         role="timer"
         aria-label={`${LABEL[seg.kind]}, ${state.secondsShown} seconds`}
       >
-        <div className={`relative aspect-square ${working ? "bg-forest-deep" : "bg-amber"}`}>
-          <svg viewBox="0 0 100 100" className="absolute inset-[9%] h-[82%] w-[82%] -rotate-90">
-            <circle cx="50" cy="50" r="42" fill="none" strokeWidth="5" className={working ? "stroke-bone/15" : "stroke-forest-deep/20"} />
+        <div
+          className={`relative flex items-center justify-center ${working ? "bg-forest-deep" : "bg-amber"}`}
+          style={{ width: u(300), height: u(300), borderRadius: `${u(22)} ${u(22)} 0 0` }}
+        >
+          <svg viewBox="0 0 256 256" className="absolute" style={{ inset: u(22) }}>
+            <circle cx="128" cy="128" r="116" fill="none" strokeWidth="14" stroke={working ? "rgba(246,241,231,.18)" : "rgba(30,51,31,.18)"} />
             <circle
-              cx="50"
-              cy="50"
-              r="42"
+              cx="128"
+              cy="128"
+              r="116"
               fill="none"
-              strokeWidth="5"
+              strokeWidth="14"
               strokeLinecap="round"
-              strokeDasharray={CIRC}
-              strokeDashoffset={CIRC * (1 - ringFraction)}
-              className={working ? "stroke-amber" : "stroke-forest-deep"}
+              transform="rotate(-90 128 128)"
+              strokeDasharray={RING}
+              strokeDashoffset={RING * (1 - ringFraction)}
+              stroke={working ? "#D98A3A" : "#1E331F"}
             />
           </svg>
           <span
-            className={`absolute inset-0 flex items-center justify-center font-[family-name:var(--font-display)] text-[clamp(38px,6.6vw,74px)] leading-none tabular-nums ${
+            className={`relative font-[family-name:var(--font-display)] font-semibold leading-none tabular-nums lining-nums ${
               working ? "text-bone" : "text-forest-deep"
             }`}
+            style={{ fontSize: u(150), marginTop: u(-8) }}
           >
             {state.secondsShown}
           </span>
         </div>
-        <div className="bg-bone px-1 py-[0.5em] text-center text-[clamp(10px,1.45vw,16px)]">
-          <p className="font-bold uppercase tracking-[0.14em] text-forest-deep">{LABEL[seg.kind]}</p>
+        <div
+          className="whitespace-nowrap bg-bone text-center font-extrabold uppercase tracking-[0.14em] text-forest-deep"
+          style={
+            LABEL[seg.kind].length > 6
+              ? { fontSize: u(32), padding: `${u(20)} 0 ${u(14)}` }
+              : { fontSize: u(42), padding: `${u(14)} 0 ${u(10)}` }
+          }
+        >
+          {LABEL[seg.kind]}
         </div>
-        <div className="border-t border-forest-deep/10 bg-bone px-1 py-[0.45em] text-center text-[clamp(7.5px,0.95vw,11px)] font-semibold uppercase tracking-[0.14em] text-bark">
+        <div
+          className="whitespace-nowrap border-t-2 border-forest-deep/[0.12] bg-bone text-center font-bold uppercase tracking-[0.12em] text-bark"
+          style={{ fontSize: u(24), padding: `${u(12)} 0 ${u(16)}`, borderRadius: `0 0 ${u(22)} ${u(22)}` }}
+        >
           {seg.kind === "round_rest" ? `Round ${roundNumber} complete` : `Round ${roundNumber} · Set ${seg.set}`}
         </div>
       </div>
 
-      {/* Work: the move, top right. */}
+      {/* Work: the move's number and name, top right. */}
       {working && clip ? (
-        <div className="absolute right-[2.5vw] top-[max(2.5vw,env(safe-area-inset-top))] max-w-[46vw] rounded-[8px] bg-bone/95 px-[1.4em] py-[0.6em] text-right text-[clamp(13px,2vw,24px)] shadow-[0_8px_24px_rgba(30,51,31,.18)]">
-          <p className="font-[family-name:var(--font-display)] text-[1.25em] leading-none text-amber">{slot?.number}</p>
-          <p className="mt-[0.2em] font-bold uppercase leading-tight tracking-[0.06em] text-forest-deep">{clip.name}</p>
+        <div
+          className="absolute bg-bone/[0.94] text-right"
+          style={{
+            right: u(48),
+            top: `max(${u(48)}, env(safe-area-inset-top))`,
+            borderRadius: u(22),
+            padding: `${u(26)} ${u(44)} ${u(30)}`,
+            minWidth: `min(${u(420)}, calc(100vw - ${u(348)} - 76px))`,
+            maxWidth: `min(58vw, calc(100vw - ${u(348)} - 76px))`,
+          }}
+        >
+          <p className="font-[family-name:var(--font-display)] font-semibold leading-none text-amber" style={{ fontSize: u(76) }}>
+            {slot?.number}
+          </p>
+          <p className="font-extrabold uppercase leading-tight tracking-[0.03em] text-forest-deep" style={{ fontSize: u(50), marginTop: u(8) }}>
+            {clip.name}
+          </p>
         </div>
       ) : null}
 
       {/* Rest and get ready: up next, with the move named low on the screen. */}
       {(seg.kind === "rest" || seg.kind === "ready") && clip ? (
         <>
-          <div className="absolute left-1/2 top-[max(3vw,env(safe-area-inset-top))] -translate-x-1/2 rounded-[8px] bg-forest-deep px-[1.3em] py-[0.45em] text-[clamp(13px,2.1vw,26px)] font-bold uppercase tracking-[0.16em] text-bone">
+          <div
+            className="absolute left-1/2 -translate-x-1/2 whitespace-nowrap bg-forest-deep font-extrabold uppercase tracking-[0.16em] text-bone"
+            style={{ top: `max(${u(70)}, env(safe-area-inset-top))`, fontSize: u(56), padding: `${u(22)} ${u(80)} ${u(18)}`, borderRadius: u(18) }}
+          >
             Up next
           </div>
-          <div className="absolute bottom-[clamp(86px,15vh,150px)] left-1/2 flex max-w-[86vw] -translate-x-1/2 items-stretch overflow-hidden rounded-[8px] text-[clamp(14px,2.2vw,26px)] shadow-[0_8px_24px_rgba(30,51,31,.2)]">
-            <span className="flex items-center bg-forest-deep px-[0.7em] font-[family-name:var(--font-display)] text-[1.2em] text-amber">
+          <div
+            className="absolute left-1/2 flex max-w-[92vw] -translate-x-1/2 items-stretch overflow-hidden shadow-[0_8px_30px_rgba(0,0,0,.18)]"
+            style={{ bottom: `max(${u(150)}, 112px)`, borderRadius: u(18) }}
+          >
+            <span
+              className="flex items-center bg-forest-deep font-[family-name:var(--font-display)] font-semibold text-amber"
+              style={{ fontSize: u(76), padding: `${u(12)} ${u(40)}` }}
+            >
               {slot?.number}
             </span>
-            <span className="bg-bone/95 px-[0.9em] py-[0.45em] font-bold uppercase tracking-[0.06em] text-forest-deep">
+            <span
+              className="flex items-center bg-bone font-extrabold uppercase tracking-[0.04em] text-forest-deep"
+              style={{ fontSize: u(50), padding: `0 ${u(56)}` }}
+            >
               {clip.name}
             </span>
           </div>
@@ -697,14 +1072,27 @@ export function WorkoutPlayer({
       ) : null}
 
       {switching ? (
-        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-[10px] bg-amber px-[1.2em] py-[0.5em] text-[clamp(18px,3.4vw,40px)] font-bold uppercase tracking-[0.12em] text-forest-deep shadow-[0_10px_30px_rgba(30,51,31,.3)]">
+        <div
+          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap bg-amber font-extrabold uppercase tracking-[0.12em] text-forest-deep shadow-[0_10px_30px_rgba(30,51,31,.3)]"
+          style={{ fontSize: u(64), padding: `${u(20)} ${u(56)}`, borderRadius: u(18) }}
+        >
           Switch sides
         </div>
       ) : null}
 
+      {/* The brand mark, bottom right above the bar. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/brand/mark-forest.png"
+        alt=""
+        aria-hidden="true"
+        className="absolute z-[5] opacity-85 max-sm:hidden"
+        style={{ right: u(56), bottom: u(124), width: u(96) }}
+      />
+
       {/* Paused. */}
-      {paused ? (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-5 bg-forest-deep/88 px-6 text-center text-bone">
+      {paused && !asking ? (
+        <div className="absolute inset-0 z-[6] flex flex-col items-center justify-center gap-5 bg-forest-deep/88 px-6 text-center text-bone">
           <p className="font-[family-name:var(--font-display)] text-[clamp(30px,5vw,56px)] leading-none">Paused</p>
           <p className="text-[14px] text-bone/75">{formatClock(state.totalLeftMs)} left. Pick up where you stopped.</p>
           <div className="flex flex-wrap items-center justify-center gap-5">
@@ -716,74 +1104,108 @@ export function WorkoutPlayer({
               <Play size={18} aria-hidden="true" />
               Resume
             </button>
-            <Link href={backHref} className="inline-flex min-h-[44px] items-center text-[14px] font-semibold text-bone/85 underline-offset-4 hover:underline">
-              End workout
-            </Link>
           </div>
         </div>
       ) : null}
 
-      {/* Controls and the progress bar, along the bottom. */}
-      <div className="absolute inset-x-[2.5vw] bottom-[max(2vw,env(safe-area-inset-bottom))] flex flex-col gap-2">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <button type="button" onClick={pause} aria-label="Pause, with the choice to end" className={ctl}>
-              <X size={18} aria-hidden="true" />
-            </button>
-            <button type="button" onClick={toggleMute} aria-label={muted ? "Turn beeps on" : "Turn beeps off"} aria-pressed={muted} className={ctl}>
-              {muted ? <VolumeX size={18} aria-hidden="true" /> : <Volume2 size={18} aria-hidden="true" />}
-            </button>
-            {hasSubstitutions ? (
-              <button
-                type="button"
-                onClick={() => setUseSub((v) => !v)}
-                aria-label="Use the no-equipment versions"
-                aria-pressed={useSub}
-                className={`${ctl} ${useSub ? "!bg-amber !text-forest-deep" : ""}`}
-              >
-                <Repeat2 size={18} aria-hidden="true" />
-              </button>
-            ) : null}
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="rounded-full bg-forest-deep/80 px-3 py-2 text-[12.5px] font-semibold tabular-nums text-bone backdrop-blur">
-              {formatClock(state.totalLeftMs)} left
-            </span>
-            <button type="button" onClick={() => skip(-1)} aria-label="Back one interval" className={ctl}>
-              <SkipBack size={18} aria-hidden="true" />
-            </button>
-            <button type="button" onClick={paused ? resume : pause} aria-label={paused ? "Resume" : "Pause"} className={ctl}>
-              {paused ? <Play size={18} aria-hidden="true" /> : <Pause size={18} aria-hidden="true" />}
-            </button>
-            <button type="button" onClick={() => skip(1)} aria-label="Forward one interval" className={ctl}>
-              <SkipForward size={18} aria-hidden="true" />
-            </button>
-          </div>
+      {/* Controls, in a row just above the bar. They are the one thing here
+          that is not in the video: it had no buttons. */}
+      <div
+        className="absolute z-[7] flex items-center justify-between gap-2"
+        style={{ left: u(48), right: u(48), bottom: `calc(max(${u(44)}, env(safe-area-inset-bottom)) + ${u(60)} + 8px)` }}
+      >
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={() => skip(-1)} aria-label="Back one interval" className={ctl}>
+            <SkipBack size={18} aria-hidden="true" />
+          </button>
+          <button type="button" onClick={paused ? resume : pause} aria-label={paused ? "Resume" : "Pause"} className={ctl}>
+            {paused ? <Play size={18} aria-hidden="true" /> : <Pause size={18} aria-hidden="true" />}
+          </button>
+          <button type="button" onClick={() => skip(1)} aria-label="Forward one interval" className={ctl}>
+            <SkipForward size={18} aria-hidden="true" />
+          </button>
+          <span className="rounded-full bg-forest-deep/80 px-3 py-2 text-[12.5px] font-semibold tabular-nums text-bone backdrop-blur">
+            {formatClock(state.totalLeftMs)} left
+          </span>
         </div>
+        <div className="flex items-center gap-2 sm:mr-[calc(110*var(--u))]">
+          <button type="button" onClick={toggleMute} aria-label={muted ? "Turn beeps on" : "Turn beeps off"} aria-pressed={muted} className={ctl}>
+            {muted ? <VolumeX size={18} aria-hidden="true" /> : <Volume2 size={18} aria-hidden="true" />}
+          </button>
+          {hasMusic ? (
+            <button
+              type="button"
+              onClick={toggleMusic}
+              aria-label={musicOn ? "Turn music off" : "Turn music on"}
+              aria-pressed={musicOn}
+              className={`${ctl} ${musicOn ? "" : "!text-bone/45"}`}
+            >
+              <Music size={18} aria-hidden="true" />
+            </button>
+          ) : null}
+          {hasSubstitutions ? (
+            <button
+              type="button"
+              onClick={() => setUseSub((v) => !v)}
+              aria-label="Use the no-equipment versions"
+              aria-pressed={useSub}
+              className={`${ctl} ${useSub ? "!bg-amber !text-forest-deep" : ""}`}
+            >
+              <Repeat2 size={18} aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
+      </div>
 
-        <div
-          className="flex items-center gap-[3px] rounded-[7px] bg-bone/92 p-[5px] shadow-[0_6px_18px_rgba(30,51,31,.16)]"
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={timeline.workBlocks}
-          aria-valuenow={seg.block}
-          aria-label="Intervals done"
-        >
-          {Array.from({ length: timeline.workBlocks }, (_, i) => (
+      {/* The bar: one block per work interval, the current one filling as it
+          runs, a leaf marker where each new round begins. */}
+      <div
+        className="absolute z-[5] flex items-center bg-bone/[0.92]"
+        style={{
+          left: u(48),
+          right: u(48),
+          bottom: `max(${u(44)}, env(safe-area-inset-bottom))`,
+          height: u(60),
+          borderRadius: u(14),
+          gap: u(6),
+          padding: `0 ${u(14)}`,
+        }}
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={timeline.workBlocks}
+        aria-valuenow={seg.block}
+        aria-label="Intervals done"
+      >
+        {Array.from({ length: timeline.workBlocks }, (_, i) => {
+          const done = i < seg.block;
+          const now = i === seg.block && working;
+          return (
             <span key={i} className="contents">
               {timeline.roundStarts.includes(i) ? (
-                <span className="flex h-[clamp(10px,1.6vw,16px)] w-[clamp(12px,1.8vw,18px)] shrink-0 items-center justify-center rounded-[3px] border border-forest-deep/25 bg-bone">
-                  <Leaf className="h-[70%] w-[70%] text-amber" aria-hidden="true" />
+                <span
+                  className={`flex shrink-0 items-center justify-center border-2 border-forest-deep ${seg.block >= i ? "bg-forest-deep" : ""}`}
+                  style={{ width: u(54), height: u(40), borderRadius: u(8) }}
+                >
+                  <svg viewBox="0 0 24 24" style={{ width: u(24), height: u(24) }} aria-hidden="true">
+                    <path d="M12 3c-3 4-6 7-6 11a6 6 0 0012 0c0-4-3-7-6-11z" fill="#D98A3A" />
+                  </svg>
                 </span>
               ) : null}
               <span
-                className={`h-[clamp(8px,1.3vw,13px)] min-w-0 flex-1 rounded-[2px] ${
-                  i < seg.block ? "bg-forest-deep" : i === seg.block && working ? "bg-amber" : "bg-sand"
-                }`}
+                className="min-w-0 flex-1"
+                style={{
+                  height: u(34),
+                  borderRadius: u(5),
+                  background: done
+                    ? "#1E331F"
+                    : now
+                      ? `linear-gradient(90deg, #D98A3A ${(blockFraction * 100).toFixed(1)}%, rgba(30,51,31,.14) ${(blockFraction * 100).toFixed(1)}%)`
+                      : "rgba(30,51,31,.14)",
+                }}
               />
             </span>
-          ))}
-        </div>
+          );
+        })}
       </div>
     </div>
     </>
