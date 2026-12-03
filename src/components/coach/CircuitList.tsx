@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Play } from "lucide-react";
-import { setCircuitPublished } from "@/lib/circuits/actions";
+import { deleteCircuit, setCircuitPublished } from "@/lib/circuits/actions";
 import { circuitSummaryLine } from "@/lib/circuits/summary";
 import type { CircuitSummary } from "@/lib/data/circuits";
 
@@ -13,6 +13,7 @@ export function CircuitList({ circuits }: { circuits: CircuitSummary[] }) {
   const [pending, start] = useTransition();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [confirmId, setConfirmId] = useState<string | null>(null);
 
   function toggle(c: CircuitSummary) {
     setError(null);
@@ -21,6 +22,18 @@ export function CircuitList({ circuits }: { circuits: CircuitSummary[] }) {
       const res = await setCircuitPublished(c.id, !c.is_published);
       if (!res.ok) setError(res.error ?? "That did not save. Try again.");
       setBusyId(null);
+      router.refresh();
+    });
+  }
+
+  function remove(c: CircuitSummary) {
+    setError(null);
+    setBusyId(c.id);
+    start(async () => {
+      const res = await deleteCircuit(c.id);
+      if (!res.ok) setError(res.error ?? "That did not delete. Try again.");
+      setBusyId(null);
+      setConfirmId(null);
       router.refresh();
     });
   }
@@ -56,7 +69,41 @@ export function CircuitList({ circuits }: { circuits: CircuitSummary[] }) {
                     : "Only you and your coaches see this"}
               </p>
             </div>
+            {confirmId === c.id ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-[13px] font-semibold text-forest-deep">Delete this workout? This cannot be undone.</p>
+                <button
+                  type="button"
+                  onClick={() => remove(c)}
+                  disabled={pending}
+                  className="inline-flex items-center rounded-full bg-[color:var(--color-state-error)] px-4 py-2 text-[13px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60 max-md:min-h-[44px]"
+                >
+                  {busyId === c.id ? "Deleting" : "Yes, delete"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmId(null)}
+                  disabled={pending}
+                  className="inline-flex items-center rounded-full border border-[color:var(--border-strong)] px-4 py-2 text-[13px] font-semibold text-forest transition-colors hover:bg-inset disabled:opacity-60 max-md:min-h-[44px]"
+                >
+                  Keep it
+                </button>
+              </div>
+            ) : (
             <div className="flex flex-wrap items-center gap-2">
+              {!c.is_published ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError(null);
+                    setConfirmId(c.id);
+                  }}
+                  disabled={pending}
+                  className="inline-flex items-center rounded-full px-3 py-2 text-[13px] font-semibold text-[color:var(--color-text-muted)] transition-colors hover:text-[color:var(--color-state-error)] disabled:opacity-60 max-md:min-h-[44px]"
+                >
+                  Delete
+                </button>
+              ) : null}
               {canShare || c.is_published ? (
                 <button
                   type="button"
@@ -64,7 +111,7 @@ export function CircuitList({ circuits }: { circuits: CircuitSummary[] }) {
                   disabled={pending}
                   className="inline-flex items-center rounded-full border border-[color:var(--border-strong)] px-4 py-2 text-[13px] font-semibold text-forest transition-colors hover:bg-inset disabled:opacity-60 max-md:min-h-[44px]"
                 >
-                  {busyId === c.id ? "Saving" : c.is_published ? "Stop sharing" : "Share with clients"}
+                  {busyId === c.id && confirmId !== c.id ? "Saving" : c.is_published ? "Stop sharing" : "Share with clients"}
                 </button>
               ) : null}
               {playable ? (
@@ -77,6 +124,7 @@ export function CircuitList({ circuits }: { circuits: CircuitSummary[] }) {
                 </Link>
               ) : null}
             </div>
+            )}
           </div>
         );
       })}

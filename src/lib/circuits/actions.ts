@@ -55,6 +55,44 @@ export async function setCircuitPublished(id: string, published: boolean): Promi
   return { ok: true, error: null };
 }
 
+// Delete a circuit for good, with its moves. Staff only; RLS on circuits is
+// the real boundary. A shared workout is never deleted from under clients:
+// the coach stops sharing it first.
+export async function deleteCircuit(id: string): Promise<CircuitResult> {
+  const { profile } = await requireOwnerOrCoach();
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return { ok: false, error: "Could not find that workout." };
+  const supabase = await createClient();
+  const { data: row } = await supabase.from("circuits").select("is_published, source").eq("id", id).maybeSingle();
+  const c = row as { is_published: boolean; source: string } | null;
+  // A client's own quick workout is theirs: it never shows in the coach's
+  // list, so it is never deleted from here.
+  if (!c || c.source === "quick") return { ok: false, error: "Could not find that workout." };
+  if (c.is_published) return { ok: false, error: "Stop sharing this workout first, then delete it." };
+
+  // The unpublished check rides on the delete too, so a workout shared in the
+  // moment between the read and the delete stays put.
+  const { data, error } = await supabase
+    .from("circuits")
+    .delete()
+    .eq("id", id)
+    .eq("is_published", false)
+    .neq("source", "quick")
+    .select("id")
+    .maybeSingle();
+  if (error || !data) return { ok: false, error: "That did not delete. Try again." };
+
+  await auditLog({
+    actorId: profile.id,
+    orgId: profile.org_id,
+    action: "circuit.delete",
+    entityTable: "circuits",
+    entityId: id,
+  });
+  revalidatePath("/fitness/workouts");
+  revalidatePath("/training");
+  return { ok: true, error: null };
+}
+
 export type OutdoorTicket = { ok: true; path: string; token: string } | { ok: false; error: string };
 
 // A one-time signed upload link for the org's outdoor intro or outro. Staff
