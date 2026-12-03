@@ -4,8 +4,24 @@ A running log of where the build is. Update it at the end of every work session,
 newest at the top. This is the fast answer to "where are we."
 
 ## Status
-Quick Workout, on branch library/outdoor-bookends, 2026-12-02 (not
-pushed, not deployed, migration 20261203000002 not applied anywhere): a
+Player: overlay port, music and the X, on branch library/player-music,
+2026-12-02 (not pushed, not deployed, migration 20261203000003 not
+applied anywhere): the running screen is rebuilt element for element from
+the approved grizzly-overlay.html (one unit is a 1920th of the screen),
+with the current block filling as it runs. The org's music (up to three
+MP3s beside the clips, uploaded on /fitness/workouts) plays in turn under
+a workout at about a third volume through a gain node, quiet under the
+outdoor welcome and fading at the end; a music button separate from the
+beep mute, remembered on the device. An X stays top left through welcome,
+workout and send-off: it pauses everything and asks End workout?, Keep
+going resumes exactly there, End logs nothing. The start screen shows
+equipment and the music choice. The welcome and send-off stay for outdoor
+workouts only (Remi, Dec 2), so there is no per-circuit override. Not yet
+tried on a device: sound on iPhone and iPad is the open question. The
+five media files still need uploading by Remi.
+
+Quick Workout merged (#32) and live, 2026-12-02 (migration 20261203000002
+applied to production and verified): a
 client picks where, how long, what to work and one of three work and rest
 pairs at /training/quick, sees the workout by round, can swap or shuffle,
 and presses Start. Fixed rules in src/lib/quick/rules.ts pick the moves
