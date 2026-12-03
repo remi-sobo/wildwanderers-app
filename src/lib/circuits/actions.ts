@@ -7,6 +7,8 @@ import { requireOwnerOrCoach } from "@/lib/auth/require-owner-or-coach";
 import { getMyClient } from "@/lib/data/training";
 import { getPlayableCircuit } from "@/lib/data/circuits";
 import { auditLog } from "@/lib/audit/log";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { CLIP_BUCKET, MAX_CLIP_BYTES, outdoorClipPath, type OutdoorClipKind } from "@/lib/exercises/library";
 import { buildTimeline, wholeMinutes, type CircuitFormat } from "@/lib/circuits/timeline";
 
 export type CircuitResult = { ok: boolean; error: string | null };
@@ -43,6 +45,33 @@ export async function setCircuitPublished(id: string, published: boolean): Promi
   revalidatePath("/fitness/workouts");
   revalidatePath("/training");
   return { ok: true, error: null };
+}
+
+export type OutdoorTicket = { ok: true; path: string; token: string } | { ok: false; error: string };
+
+// A one-time signed upload link for the org's outdoor intro or outro. Staff
+// only, and the path is fixed inside the caller's own org folder, so a new
+// upload replaces the old clip and nothing else can be written.
+export async function createOutdoorClipTicket(kind: OutdoorClipKind, sizeBytes: number): Promise<OutdoorTicket> {
+  const { profile } = await requireOwnerOrCoach();
+  if (!profile.org_id) return { ok: false, error: "Your account is not attached to an org yet." };
+  if (kind !== "intro" && kind !== "outro") return { ok: false, error: "Could not start the upload. Try again." };
+  if (!Number.isFinite(sizeBytes) || sizeBytes <= 0) return { ok: false, error: "That file looked empty." };
+  if (sizeBytes > MAX_CLIP_BYTES) return { ok: false, error: "That clip is over 25MB. Keep it short, around 15 seconds." };
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return { ok: false, error: "Uploads are not set up yet." };
+
+  const path = outdoorClipPath(profile.org_id, kind);
+  const admin = createAdminClient();
+  const { data, error } = await admin.storage.from(CLIP_BUCKET).createSignedUploadUrl(path, { upsert: true });
+  if (error || !data) return { ok: false, error: "Could not start the upload. Try again." };
+
+  await auditLog({
+    actorId: profile.id,
+    orgId: profile.org_id,
+    action: `outdoor_clip.upload_${kind}`,
+    entityTable: "storage.objects",
+  });
+  return { ok: true, path, token: data.token };
 }
 
 export type CompletionResult = { logged: boolean };

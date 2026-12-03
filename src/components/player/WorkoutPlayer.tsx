@@ -43,7 +43,13 @@ const TONES: Record<CueKind, { hz: number; ms: number }[]> = {
   ],
 };
 
-type Phase = "intro" | "running" | "done";
+// "opening" and "closing" are the org's own intro and outro to camera, played
+// with sound around an outdoor workout. The clock never runs during them.
+type Phase = "intro" | "opening" | "running" | "closing" | "done";
+
+export type OutdoorClips = { introUrl: string | null; outroUrl: string | null };
+
+const OUTSIDE_KEY = "ww.player.outside";
 
 type WakeLockSentinelLike = { release: () => Promise<void> };
 
@@ -55,11 +61,14 @@ export function WorkoutPlayer({
   circuit,
   backHref,
   canLog,
+  outdoor,
 }: {
   circuit: PlayableCircuit;
   backHref: string;
   // True for a client: finishing leaves a check-in in their history.
   canLog: boolean;
+  // The org's outdoor intro and outro, when it has uploaded them.
+  outdoor?: OutdoorClips;
 }) {
   const [useSub, setUseSub] = useState(false);
   const timeline = useMemo(
@@ -89,6 +98,51 @@ export function WorkoutPlayer({
   }, [timeline, moveAt, useSub]);
 
   const [phase, setPhase] = useState<Phase>("intro");
+  const hasOutdoorClips = !!(outdoor?.introUrl || outdoor?.outroUrl);
+  const [outside, setOutside] = useState(false);
+  // The intro or outro could not start with sound on its own: ask for a tap.
+  const [needsTap, setNeedsTap] = useState(false);
+  const bookendRef = useRef<HTMLVideoElement>(null);
+  const outsideRef = useRef(false);
+
+  // Remember the last answer on this device.
+  useEffect(() => {
+    if (!hasOutdoorClips) return;
+    try {
+      const saved = window.localStorage.getItem(OUTSIDE_KEY) === "1";
+      outsideRef.current = saved;
+      setOutside(saved);
+    } catch {
+      // Private mode: the switch just starts off.
+    }
+  }, [hasOutdoorClips]);
+  const chooseOutside = useCallback((value: boolean) => {
+    outsideRef.current = value;
+    setOutside(value);
+    try {
+      window.localStorage.setItem(OUTSIDE_KEY, value ? "1" : "0");
+    } catch {
+      // Not saved; it still applies to this workout.
+    }
+  }, []);
+
+  const playBookend = useCallback((url: string) => {
+    const v = bookendRef.current;
+    if (!v) return;
+    setNeedsTap(false);
+    v.src = url;
+    v.muted = false;
+    v.currentTime = 0;
+    v.play().catch(() => setNeedsTap(true));
+  }, []);
+  const stopBookend = useCallback(() => {
+    const v = bookendRef.current;
+    if (!v) return;
+    v.pause();
+    v.removeAttribute("src");
+    v.load();
+    setNeedsTap(false);
+  }, []);
   const [elapsed, setElapsed] = useState(0);
   const [paused, setPaused] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -151,7 +205,6 @@ export function WorkoutPlayer({
     bankedRef.current = timeline.totalMs;
     runStartRef.current = null;
     setElapsed(timeline.totalMs);
-    setPhase("done");
     releaseScreen();
     if (canLog && !loggedRef.current) {
       loggedRef.current = true;
@@ -159,7 +212,19 @@ export function WorkoutPlayer({
         .then((r) => setLogged(r.logged))
         .catch(() => {});
     }
-  }, [timeline, canLog, circuit.id, releaseScreen]);
+    // The workout is done and logged either way; the outro is a send-off.
+    if (outsideRef.current && outdoor?.outroUrl) {
+      setPhase("closing");
+      playBookend(outdoor.outroUrl);
+    } else {
+      setPhase("done");
+    }
+  }, [timeline, canLog, circuit.id, releaseScreen, outdoor, playBookend]);
+
+  const endClosing = useCallback(() => {
+    stopBookend();
+    setPhase("done");
+  }, [stopBookend]);
 
   // The frame loop. Only runs while the workout is running and not paused.
   useEffect(() => {
@@ -216,10 +281,39 @@ export function WorkoutPlayer({
     setLogged(false);
     bankedRef.current = 0;
     lastTickRef.current = -1;
-    runStartRef.current = performance.now();
-    holdScreen();
+    runStartRef.current = null;
     setElapsed(0);
     setPaused(false);
+    if (outsideRef.current && outdoor?.introUrl) {
+      // Played from inside this tap, which is what lets it start with sound.
+      setPhase("opening");
+      playBookend(outdoor.introUrl);
+      return;
+    }
+    // No intro to play, but an outro is coming: touch the video element now,
+    // inside the tap, so it is allowed to play with sound later.
+    if (outsideRef.current && outdoor?.outroUrl && bookendRef.current) {
+      const v = bookendRef.current;
+      v.src = outdoor.outroUrl;
+      v.muted = true;
+      v.play()
+        .then(() => v.pause())
+        .catch(() => {});
+    }
+    runStartRef.current = performance.now();
+    holdScreen();
+    setPhase("running");
+  }, [holdScreen, outdoor, playBookend]);
+
+  // The intro ended or was skipped: now the clock starts, from zero.
+  const beginAfterOpening = useCallback(() => {
+    const v = bookendRef.current;
+    if (v) v.pause();
+    setNeedsTap(false);
+    bankedRef.current = 0;
+    lastTickRef.current = -1;
+    runStartRef.current = performance.now();
+    holdScreen();
     setPhase("running");
   }, [holdScreen]);
 
@@ -291,10 +385,57 @@ export function WorkoutPlayer({
   const hasSubstitutions = circuit.moves.some((m) => m.substitution);
   const minutes = wholeMinutes(timeline.totalMs);
 
+  // One video element for the intro and the outro, kept mounted through every
+  // phase so the tap on Start covers both.
+  const bookendOn = phase === "opening" || phase === "closing";
+  const bookend = (
+    <div
+      className={
+        bookendOn ? "fixed inset-0 z-[80] flex items-center justify-center bg-forest-deep" : "pointer-events-none fixed h-px w-px opacity-0"
+      }
+      aria-hidden={!bookendOn}
+    >
+      <video
+        ref={bookendRef}
+        playsInline
+        preload="auto"
+        onEnded={phase === "opening" ? beginAfterOpening : phase === "closing" ? endClosing : undefined}
+        onError={phase === "opening" ? beginAfterOpening : phase === "closing" ? endClosing : undefined}
+        className={bookendOn ? "h-full w-full object-contain" : "h-px w-px"}
+      />
+      {bookendOn ? (
+        <div className="absolute inset-x-0 bottom-[max(5vw,env(safe-area-inset-bottom))] flex flex-wrap items-center justify-center gap-4 px-6">
+          {needsTap ? (
+            <button
+              type="button"
+              onClick={() => {
+                setNeedsTap(false);
+                bookendRef.current?.play().catch(() => setNeedsTap(true));
+              }}
+              className="inline-flex min-h-[52px] items-center gap-2 rounded-full bg-amber px-8 text-[16px] font-semibold text-[#23170c] transition-colors hover:bg-amber-deep"
+            >
+              <Play size={18} aria-hidden="true" />
+              {phase === "opening" ? "Play the welcome" : "Play the send-off"}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={phase === "opening" ? beginAfterOpening : endClosing}
+            className="inline-flex min-h-[44px] items-center rounded-full bg-bone/15 px-6 text-[14px] font-semibold text-bone backdrop-blur transition-colors hover:bg-bone/25"
+          >
+            {phase === "opening" ? "Skip to the workout" : "Skip"}
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+
   // ── Before the workout ─────────────────────────────────────
-  if (phase === "intro" || !seg) {
+  if (phase === "intro" || phase === "opening" || !seg) {
     const empty = timeline.workBlocks === 0;
     return (
+      <>
+      {bookend}
       <div className="fixed inset-0 z-[70] overflow-y-auto bg-forest-deep text-bone">
         <div className="mx-auto flex min-h-full max-w-2xl flex-col justify-center gap-6 px-6 py-10">
           <div>
@@ -340,6 +481,18 @@ export function WorkoutPlayer({
             </label>
           ) : null}
 
+          {!empty && hasOutdoorClips ? (
+            <label className="flex items-center gap-3 text-[14px] text-bone/90">
+              <input
+                type="checkbox"
+                checked={outside}
+                onChange={(e) => chooseOutside(e.target.checked)}
+                className="h-5 w-5 accent-[color:var(--color-amber)]"
+              />
+              I am training outside today
+            </label>
+          ) : null}
+
           <div className="flex flex-wrap items-center gap-5">
             {!empty ? (
               <button
@@ -361,13 +514,15 @@ export function WorkoutPlayer({
             </p>
           ) : null}
         </div>
-      </div>
+      </div>      </>
     );
   }
 
   // ── After the workout ──────────────────────────────────────
-  if (phase === "done") {
+  if (phase === "done" || phase === "closing") {
     return (
+      <>
+      {bookend}
       <div className="fixed inset-0 z-[70] flex items-center justify-center bg-forest-deep px-6 text-center text-bone">
         <div className="flex max-w-xl flex-col items-center gap-4">
           <Leaf size={28} className="text-amber" aria-hidden="true" />
@@ -392,7 +547,7 @@ export function WorkoutPlayer({
             </button>
           </div>
         </div>
-      </div>
+      </div>      </>
     );
   }
 
@@ -428,6 +583,8 @@ export function WorkoutPlayer({
     "flex h-11 w-11 items-center justify-center rounded-full bg-forest-deep/80 text-bone backdrop-blur transition-colors hover:bg-forest-deep";
 
   return (
+    <>
+    {bookend}
     <div className="fixed inset-0 z-[70] select-none overflow-hidden bg-[#efe6d6] text-ink">
       {/* The clip: the move being done, or the one coming up. */}
       {clip?.clipUrl ? (
@@ -637,5 +794,6 @@ export function WorkoutPlayer({
         </div>
       </div>
     </div>
+    </>
   );
 }

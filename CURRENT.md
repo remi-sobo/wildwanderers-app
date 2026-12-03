@@ -4,8 +4,18 @@ A running log of where the build is. Update it at the end of every work session,
 newest at the top. This is the fast answer to "where are we."
 
 ## Status
-Workout player, Phase B on branch library/player, 2026-12-02 (not
-pushed, not deployed, migration 20261203000001 not applied anywhere): a
+Outdoor welcome and send-off, on branch library/outdoor-bookends,
+2026-12-02 (not pushed, not deployed, no migration): the player's start
+screen gains "I am training outside today" when the org has uploaded its
+two clips. On, the welcome plays with sound before the countdown and the
+send-off after the last interval; both can be skipped and the clock never
+runs during them. Staff upload the two clips on /fitness/workouts; they
+live in the private movement-clips bucket at fixed names in the org's
+folder. Not yet tried on a device, where sound on the send-off needs
+checking. Next: Quick Workout (WW_Quick_Workout_Spec).
+
+Workout player, Phase B merged (#31) and live, 2026-12-02 (migration
+20261203000001 applied to production and verified): a
 circuit plays live at /workout/[id] in the approved Grizzly layout, for
 staff and clients alike (RLS decides who reaches it). The clock runs off
 performance.now() through a pure timeline module, so a pause loses no
@@ -13,11 +23,9 @@ time; Web Audio beeps, a screen wake lock, the next clip loaded ahead,
 skip, mute, and a no-equipment switch. Staff play and share circuits at
 /fitness/workouts; a client sees shared ones on Training, and finishing
 leaves a plain check-in. The Grizzly gets its nine moves in the video's
-order. Not yet run in a browser or on an iPad. The 36 Cooley clips are
-not imported yet: supabase/seed/cooley_library_import.csv holds the
-list with draft tags for Gabe to correct. Next: import the clips, apply
-the migration, try The Grizzly on an iPad, then Quick Workout
-(WW_Quick_Workout_Spec) and the outdoor intro and outro.
+order. Not yet run on an iPad. The 36 Cooley clips are imported by
+Remi from supabase/seed/cooley_library_import.csv, whose tags are a
+draft for Gabe to correct.
 
 Exercise library, Phase A merged (#30) and live, 2026-12-02 (migrations
 20261130000004 and 20261130000005 applied to production and verified):

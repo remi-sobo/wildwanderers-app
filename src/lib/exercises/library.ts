@@ -85,6 +85,15 @@ export function posterPathFor(orgId: string, slug: string): string {
   return `${orgId}/${slug}.jpg`;
 }
 
+// An org's own clips that are not movements: the short pieces to camera that
+// open and close an outdoor workout. The leading underscore keeps them clear
+// of every movement file, since a slug can never contain one.
+export const OUTDOOR_CLIPS = { intro: "_outdoor-intro.mp4", outro: "_outdoor-outro.mp4" } as const;
+export type OutdoorClipKind = keyof typeof OUTDOOR_CLIPS;
+export function outdoorClipPath(orgId: string, kind: OutdoorClipKind): string {
+  return `${orgId}/${OUTDOOR_CLIPS[kind]}`;
+}
+
 // A stored path is only ever signed for the org that owns its folder.
 export function pathBelongsToOrg(path: string, orgId: string): boolean {
   if (!orgId || path.includes("..")) return false;

@@ -2,12 +2,16 @@ import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { listCircuits } from "@/lib/data/circuits";
 import { CircuitList } from "@/components/coach/CircuitList";
+import { OutdoorClipsCard } from "@/components/coach/OutdoorClipsCard";
+import { getOutdoorClips } from "@/lib/circuits/outdoor-clips";
+import { requireOwnerOrCoach } from "@/lib/auth/require-owner-or-coach";
 import { EmptyState } from "@/components/ui/EmptyState";
 
 // The timed workouts the player runs. Staff play any of them here and choose
 // which ones clients can see. The coach layout guards the route.
 export default async function TimedWorkoutsPage() {
-  const circuits = await listCircuits();
+  const { profile } = await requireOwnerOrCoach();
+  const [circuits, outdoor] = await Promise.all([listCircuits(), getOutdoorClips(profile.org_id)]);
 
   return (
     <div className="flex flex-col gap-6">
@@ -33,6 +37,8 @@ export default async function TimedWorkoutsPage() {
       ) : (
         <CircuitList circuits={circuits} />
       )}
+
+      <OutdoorClipsCard introUrl={outdoor.introUrl} outroUrl={outdoor.outroUrl} />
     </div>
   );
 }
