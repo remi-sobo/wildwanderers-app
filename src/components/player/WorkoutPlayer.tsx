@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Leaf, Pause, Play, Repeat2, SkipBack, SkipForward, Volume2, VolumeX, X } from "lucide-react";
+import { Leaf, Music, Pause, Play, Repeat2, SkipBack, SkipForward, Volume2, VolumeX, X } from "lucide-react";
 import {
   buildCues,
   buildTimeline,
@@ -45,6 +45,11 @@ const TONES: Record<CueKind, { hz: number; ms: number }[]> = {
 
 // "opening" and "closing" are the org's own intro and outro to camera, played
 // with sound around an outdoor workout. The clock never runs during them.
+// Music sits well under the beeps, lower still under the coach's voice.
+const MUSIC_KEY = "ww.player.music";
+const MUSIC_LEVEL = 0.35;
+const MUSIC_UNDER_VOICE = 0.12;
+
 // The overlay is drawn in units of a 1920th of the screen (see the running
 // view). The floor keeps it readable on a phone held upright.
 const STAGE = { "--u": "max(min(100vw / 1920, 100vh / 1080), 0.34px)" } as React.CSSProperties;
@@ -145,6 +150,97 @@ export function WorkoutPlayer({
     v.load();
     setNeedsTap(false);
   }, []);
+  // ── Music ──────────────────────────────────────────────────
+  // The org's tracks, played in turn under the workout. One <audio> element,
+  // started by the Start tap (phones only allow sound that a tap began) and
+  // routed through a gain node, because phones ignore an element's own
+  // volume. It has its own switch, separate from the beeps.
+  const hasMusic = music.length > 0;
+  const [musicOn, setMusicOn] = useState(true);
+  const musicOnRef = useRef(true);
+  const musicRef = useRef<HTMLAudioElement>(null);
+  const musicGainRef = useRef<GainNode | null>(null);
+  const musicIndexRef = useRef(0);
+  const musicLevelRef = useRef(MUSIC_LEVEL);
+
+  // Remember the last choice on this device.
+  useEffect(() => {
+    try {
+      const on = window.localStorage.getItem(MUSIC_KEY) !== "0";
+      musicOnRef.current = on;
+      setMusicOn(on);
+    } catch {
+      // Private mode: music starts on.
+    }
+  }, []);
+
+  const setMusicLevel = useCallback((level: number, seconds: number) => {
+    musicLevelRef.current = level;
+    const ctx = audioRef.current;
+    const gain = musicGainRef.current;
+    if (ctx && gain) {
+      const t = ctx.currentTime;
+      gain.gain.cancelScheduledValues(t);
+      gain.gain.setValueAtTime(gain.gain.value, t);
+      gain.gain.linearRampToValueAtTime(level, t + Math.max(0.05, seconds));
+    } else if (musicRef.current) {
+      musicRef.current.volume = level;
+    }
+  }, []);
+
+  const playMusic = useCallback(() => {
+    const el = musicRef.current;
+    if (!el || !musicOnRef.current || music.length === 0) return;
+    if (!el.src) el.src = music[musicIndexRef.current % music.length];
+    el.play().catch(() => {});
+  }, [music]);
+  const pauseMusic = useCallback(() => {
+    musicRef.current?.pause();
+  }, []);
+
+  // Called from inside the Start tap. Wires the element to the gain node once,
+  // picks a track to open with, and starts it at the given level.
+  const startMusic = useCallback(
+    (level: number) => {
+      const el = musicRef.current;
+      const ctx = audioRef.current;
+      if (!el || music.length === 0) return;
+      if (ctx && !musicGainRef.current) {
+        try {
+          const gain = ctx.createGain();
+          ctx.createMediaElementSource(el).connect(gain).connect(ctx.destination);
+          musicGainRef.current = gain;
+        } catch {
+          // Already wired, or not supported: the element's own volume is used.
+        }
+      }
+      musicIndexRef.current = Math.floor(Math.random() * music.length);
+      el.src = music[musicIndexRef.current];
+      setMusicLevel(level, 0.05);
+      playMusic();
+    },
+    [music, setMusicLevel, playMusic],
+  );
+
+  const nextTrack = useCallback(() => {
+    const el = musicRef.current;
+    if (!el || music.length === 0) return;
+    musicIndexRef.current = (musicIndexRef.current + 1) % music.length;
+    el.src = music[musicIndexRef.current];
+    if (musicOnRef.current) el.play().catch(() => {});
+  }, [music]);
+
+  // Let the music go quietly, then stop it.
+  const fadeOutMusic = useCallback(
+    (seconds: number) => {
+      setMusicLevel(0, seconds);
+      window.setTimeout(() => {
+        if (musicLevelRef.current === 0) pauseMusic();
+      }, seconds * 1000 + 100);
+    },
+    [setMusicLevel, pauseMusic],
+  );
+
   const [elapsed, setElapsed] = useState(0);
   const [paused, setPaused] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -216,12 +312,14 @@ export function WorkoutPlayer({
     }
     // The workout is done and logged either way; the outro is a send-off.
     if (outsideRef.current && outdoor?.outroUrl) {
+      fadeOutMusic(5);
       setPhase("closing");
       playBookend(outdoor.outroUrl);
     } else {
+      fadeOutMusic(2);
       setPhase("done");
     }
-  }, [timeline, canLog, circuit.id, releaseScreen, outdoor, playBookend]);
+  }, [timeline, canLog, circuit.id, releaseScreen, outdoor, playBookend, fadeOutMusic]);
 
   const endClosing = useCallback(() => {
     stopBookend();
@@ -264,6 +362,7 @@ export function WorkoutPlayer({
   useEffect(
     () => () => {
       releaseScreen();
+      musicRef.current?.pause();
       audioRef.current?.close().catch(() => {});
     },
     [releaseScreen],
@@ -288,10 +387,12 @@ export function WorkoutPlayer({
     setPaused(false);
     if (outsideRef.current && outdoor?.introUrl) {
       // Played from inside this tap, which is what lets it start with sound.
+      startMusic(MUSIC_UNDER_VOICE);
       setPhase("opening");
       playBookend(outdoor.introUrl);
       return;
     }
+    startMusic(MUSIC_LEVEL);
     // No intro to play, but an outro is coming: touch the video element now,
     // inside the tap, so it is allowed to play with sound later.
     if (outsideRef.current && outdoor?.outroUrl && bookendRef.current) {
@@ -305,7 +406,7 @@ export function WorkoutPlayer({
     runStartRef.current = performance.now();
     holdScreen();
     setPhase("running");
-  }, [holdScreen, outdoor, playBookend]);
+  }, [holdScreen, outdoor, playBookend, startMusic]);
 
   // The intro ended or was skipped: now the clock starts, from zero.
   const beginAfterOpening = useCallback(() => {
@@ -316,8 +417,9 @@ export function WorkoutPlayer({
     lastTickRef.current = -1;
     runStartRef.current = performance.now();
     holdScreen();
+    setMusicLevel(MUSIC_LEVEL, 1.5);
     setPhase("running");
-  }, [holdScreen]);
+  }, [holdScreen, setMusicLevel]);
 
   const pause = useCallback(() => {
     if (runStartRef.current === null) return;
@@ -325,8 +427,9 @@ export function WorkoutPlayer({
     runStartRef.current = null;
     setElapsed(bankedRef.current);
     setPaused(true);
+    pauseMusic();
     releaseScreen();
-  }, [now, releaseScreen]);
+  }, [now, releaseScreen, pauseMusic]);
 
   const resume = useCallback(() => {
     if (runStartRef.current !== null) return;
@@ -334,8 +437,9 @@ export function WorkoutPlayer({
     lastTickRef.current = bankedRef.current;
     runStartRef.current = performance.now();
     setPaused(false);
+    playMusic();
     holdScreen();
-  }, [holdScreen]);
+  }, [holdScreen, playMusic]);
 
   const skip = useCallback(
     (dir: -1 | 1) => {
@@ -352,6 +456,21 @@ export function WorkoutPlayer({
     },
     [timeline, now, finish],
   );
+
+  const toggleMusic = useCallback(() => {
+    const on = !musicOnRef.current;
+    musicOnRef.current = on;
+    setMusicOn(on);
+    try {
+      window.localStorage.setItem(MUSIC_KEY, on ? "1" : "0");
+    } catch {
+      // Not remembered; it still applies now.
+    }
+    // Only sound while something is actually playing on screen.
+    const live = runStartRef.current !== null || (bookendRef.current ? !bookendRef.current.paused : false);
+    if (on && live) playMusic();
+    else if (!on) pauseMusic();
+  }, [playMusic, pauseMusic]);
 
   const toggleMute = useCallback(() => {
     setMuted((m) => {
@@ -391,6 +510,11 @@ export function WorkoutPlayer({
   // phase so the tap on Start covers both.
   const bookendOn = phase === "opening" || phase === "closing";
   const bookend = (
+    <>
+    {hasMusic ? (
+      // eslint-disable-next-line jsx-a11y/media-has-caption
+      <audio ref={musicRef} crossOrigin="anonymous" preload="auto" onEnded={nextTrack} onError={nextTrack} className="hidden" />
+    ) : null}
     <div
       className={
         bookendOn ? "fixed inset-0 z-[80] flex items-center justify-center bg-forest-deep" : "pointer-events-none fixed h-px w-px opacity-0"
@@ -430,6 +554,7 @@ export function WorkoutPlayer({
         </div>
       ) : null}
     </div>
+    </>
   );
 
   // ── Before the workout ─────────────────────────────────────
@@ -825,6 +950,17 @@ export function WorkoutPlayer({
           <button type="button" onClick={toggleMute} aria-label={muted ? "Turn beeps on" : "Turn beeps off"} aria-pressed={muted} className={ctl}>
             {muted ? <VolumeX size={18} aria-hidden="true" /> : <Volume2 size={18} aria-hidden="true" />}
           </button>
+          {hasMusic ? (
+            <button
+              type="button"
+              onClick={toggleMusic}
+              aria-label={musicOn ? "Turn music off" : "Turn music on"}
+              aria-pressed={musicOn}
+              className={`${ctl} ${musicOn ? "" : "!text-bone/45"}`}
+            >
+              <Music size={18} aria-hidden="true" />
+            </button>
+          ) : null}
           {hasSubstitutions ? (
             <button
               type="button"
