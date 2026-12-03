@@ -62,6 +62,7 @@ export function WorkoutPlayer({
   canLog,
   outdoor,
   startOutside = false,
+  music = [],
 }: {
   circuit: PlayableCircuit;
   backHref: string;
@@ -71,6 +72,8 @@ export function WorkoutPlayer({
   outdoor?: OutdoorClips;
   // True when the workout was built for outside, which turns the switch on.
   startOutside?: boolean;
+  // Signed links to the org's music tracks, played in turn under the workout.
+  music?: string[];
 }) {
   const [useSub, setUseSub] = useState(false);
   const timeline = useMemo(
