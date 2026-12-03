@@ -311,6 +311,14 @@ begin
     assert false, '10: not in another org';
   exception when insufficient_privilege then null; end;
   begin
+    update circuits set slug = 'the-next-one' where id = 'd0000000-0000-0000-0000-0000000000c1';
+    assert false, '10: a client cannot claim a slug';
+  exception when insufficient_privilege then null; end;
+  begin
+    update circuits set created_by = '00000000-0000-0000-0000-0000000000a1' where id = 'd0000000-0000-0000-0000-0000000000c1';
+    assert false, '10: nor put another person''s name on it';
+  exception when insufficient_privilege then null; end;
+  begin
     update circuits set is_published = true where id = 'd0000000-0000-0000-0000-0000000000c1';
     assert false, '10: a quick workout is never published';
   exception when insufficient_privilege or check_violation then null; end;
@@ -358,4 +366,7 @@ declare ww uuid := (select id from organizations where slug = 'wild-wanderers-fi
 begin
   assert (select impact from exercise_library where org_id = ww and slug = 'squat-jump') = 'high', '10: squat jump is marked high impact';
   assert (select count(*) from exercise_library where org_id = ww and impact = 'high') = 1, '10: and only movements that exist were marked';
+  assert (select count(*) from exercise_library where org_id = ww and slug is not null and (impact is null or posture is null)) = 0,
+         '10: every seeded library movement has impact and posture';
+  assert (select posture from exercise_library where org_id = ww and slug = 'glute-bridge-march') = 'floor', '10: posture comes from the list';
 end $$;

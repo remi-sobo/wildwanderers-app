@@ -49,7 +49,6 @@ type Phase = "intro" | "opening" | "running" | "closing" | "done";
 
 export type OutdoorClips = { introUrl: string | null; outroUrl: string | null };
 
-const OUTSIDE_KEY = "ww.player.outside";
 
 type WakeLockSentinelLike = { release: () => Promise<void> };
 
@@ -108,27 +107,15 @@ export function WorkoutPlayer({
   const bookendRef = useRef<HTMLVideoElement>(null);
   const outsideRef = useRef(false);
 
-  // Remember the last answer on this device.
+  // Outside is a choice for this workout only: on when it was built for
+  // outside, otherwise off until ticked. It is not carried to the next one.
   useEffect(() => {
-    if (!hasOutdoorClips) return;
-    try {
-      const saved = startOutside || window.localStorage.getItem(OUTSIDE_KEY) === "1";
-      outsideRef.current = saved;
-      setOutside(saved);
-    } catch {
-      // Private mode: nothing remembered, so only a workout built for outside turns it on.
-      outsideRef.current = startOutside;
-      setOutside(startOutside);
-    }
+    outsideRef.current = hasOutdoorClips && startOutside;
+    setOutside(hasOutdoorClips && startOutside);
   }, [hasOutdoorClips, startOutside]);
   const chooseOutside = useCallback((value: boolean) => {
     outsideRef.current = value;
     setOutside(value);
-    try {
-      window.localStorage.setItem(OUTSIDE_KEY, value ? "1" : "0");
-    } catch {
-      // Not saved; it still applies to this workout.
-    }
   }, []);
 
   const playBookend = useCallback((url: string) => {

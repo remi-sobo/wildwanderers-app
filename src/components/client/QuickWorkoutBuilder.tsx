@@ -272,7 +272,7 @@ export function QuickWorkoutBuilder({ library, posters }: { library: QuickMove[]
             {built.widened ? (
               <p className="mt-3 rounded-xl bg-inset px-4 py-3 text-[13px] leading-snug text-ink">
                 The library is short on {FOCUS_LABEL[focus].toLowerCase()} moves for this length, so this one
-                is rounded out with full body moves.
+                is rounded out with other moves from the library.
               </p>
             ) : null}
             <ol className="mt-4 flex flex-col gap-4">

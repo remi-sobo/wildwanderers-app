@@ -146,13 +146,14 @@ function shuffled<T>(list: T[], seed: number): T[] {
   return out;
 }
 
-// The hard filters: equipment the client has, and no high impact when they
-// asked for no jumping. Sorted by id first so the order never depends on how
+// The hard filters: equipment the client has, and, when they asked for no
+// jumping, only moves the coach has marked low impact. A move with no impact
+// set is left out of a no-jumping workout: unmarked is not the same as safe. Sorted by id first so the order never depends on how
 // the library happened to be read.
 export function eligibleMoves(library: QuickMove[], choices: Pick<QuickChoices, "where" | "homeExtras" | "noJumping">): QuickMove[] {
   const have = new Set(equipmentFor(choices.where, choices.homeExtras));
   return library
-    .filter((m) => have.has(m.equipment) && !(choices.noJumping && m.impact === "high"))
+    .filter((m) => have.has(m.equipment) && (!choices.noJumping || m.impact === "low"))
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
@@ -213,7 +214,8 @@ export function buildQuickWorkout(library: QuickMove[], choices: QuickChoices): 
   let picked = fill(pool, RECIPE[choices.focus], rounds, false);
   let widened = false;
   if (!complete(picked)) {
-    widened = true;
+    // Full body has nothing wider to name, so only another focus reports it.
+    widened = choices.focus !== "full_body";
     picked = fill(pool, RECIPE.full_body, rounds, false);
     if (!complete(picked)) picked = fill(pool, RECIPE.full_body, rounds, true);
   }

@@ -22,7 +22,7 @@ export const SIDES = ["both", "alternating", "left_right"] as const;
 // is ordered standing first so people get down to the floor once.
 export const IMPACTS = ["low", "high"] as const;
 export const POSTURES = ["standing", "floor"] as const;
-export const IMPACT_LABEL: Record<(typeof IMPACTS)[number], string> = { low: "Low", high: "High, it has jumping" };
+export const IMPACT_LABEL: Record<(typeof IMPACTS)[number], string> = { low: "Low, no jumping", high: "High, it has jumping" };
 export const POSTURE_LABEL: Record<(typeof POSTURES)[number], string> = { standing: "Standing", floor: "On the floor" };
 
 export type Area = (typeof AREAS)[number];

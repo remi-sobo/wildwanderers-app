@@ -4,10 +4,26 @@ A running log of where the build is. Update it at the end of every work session,
 newest at the top. This is the fast answer to "where are we."
 
 ## Status
+Quick Workout, on branch library/outdoor-bookends, 2026-12-02 (not
+pushed, not deployed, migration 20261203000002 not applied anywhere): a
+client picks where, how long, what to work and one of three work and rest
+pairs at /training/quick, sees the workout by round, can swap or shuffle,
+and presses Start. Fixed rules in src/lib/quick/rules.ts pick the moves
+from the clip library; there is no AI in this path. Start saves a circuit
+(source quick) made for that client and opens the player. The coach sees
+the week's quick workouts on /fitness/workouts and clips per area on
+Movements. Movements gain impact and posture; No jumping keeps only
+moves marked low impact. Not built from the spec: the open-flag default
+and line (no flags table in this repo), and the 45 minute cooldown offer.
+The 36 Cooley clips are imported in production with clips and posters.
+Not yet tried in a browser. See specs/WW_Quick_Workout_Spec.md (where it
+says timed_workouts, read circuits).
+
 Outdoor welcome and send-off, on branch library/outdoor-bookends,
 2026-12-02 (not pushed, not deployed, no migration): the player's start
 screen gains "I am training outside today" when the org has uploaded its
-two clips. On, the welcome plays with sound before the countdown and the
+two clips, and it is on from the start for a quick workout built for
+outside. On, the welcome plays with sound before the countdown and the
 send-off after the last interval; both can be skipped and the clock never
 runs during them. Staff upload the two clips on /fitness/workouts; they
 live in the private movement-clips bucket at fixed names in the org's

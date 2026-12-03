@@ -46,6 +46,58 @@ where o.id = e.org_id
   and e.slug in ('squat-jump', 'mountain-climbers', 'burpee')
   and e.impact is distinct from 'high';
 
+-- The Cooley clips were imported before these two columns existed, so their
+-- tags are filled in here, by slug, from supabase/seed/cooley_library_import.csv.
+-- A first draft for the coach to correct on each movement's edit screen. Only
+-- blanks are filled: a value someone has already set is left alone.
+update exercise_library e
+set impact = coalesce(e.impact, v.impact),
+    posture = coalesce(e.posture, v.posture),
+    updated_at = now()
+from organizations o,
+  (values
+    ('full-knee-bend-squat', 'low', 'standing'),
+    ('atg-split-squat', 'low', 'standing'),
+    ('step-up-with-slow-step-down', 'low', 'standing'),
+    ('back-lunge', 'low', 'standing'),
+    ('lateral-lunge', 'low', 'standing'),
+    ('couch-stretch', 'low', 'floor'),
+    ('glute-bridge-and-hold', 'low', 'floor'),
+    ('glute-bridge-march', 'low', 'floor'),
+    ('single-leg-glute-bridge', 'low', 'floor'),
+    ('hip-hinge-into-romanian-deadlift', 'low', 'standing'),
+    ('elephant-walks', 'low', 'standing'),
+    ('dead-bugs', 'low', 'floor'),
+    ('forearm-plank', 'low', 'floor'),
+    ('bird-dog', 'low', 'floor'),
+    ('bear-crawl', 'low', 'floor'),
+    ('inchworm', 'low', 'floor'),
+    ('t-rotation', 'low', 'floor'),
+    ('half-kneeling-floor-get-up', 'low', 'floor'),
+    ('suitcase-carry', 'low', 'standing'),
+    ('push-up-progression-incline', 'low', 'standing'),
+    ('push-up-progression-floor', 'low', 'floor'),
+    ('shoulder-taps', 'low', 'floor'),
+    ('dumbbell-overhead-press', 'low', 'standing'),
+    ('dumbbell-row', 'low', 'standing'),
+    ('band-pull-apart', 'low', 'standing'),
+    ('farmer-carry', 'low', 'standing'),
+    ('horse-stance-hold', 'low', 'standing'),
+    ('single-leg-dumbbell-overhead-press', 'low', 'standing'),
+    ('kettlebell-swing', 'low', 'standing'),
+    ('ab-bikes', 'low', 'floor'),
+    ('kickouts', 'low', 'floor'),
+    ('bench-dip', 'low', 'floor'),
+    ('squat-jump', 'high', 'standing'),
+    ('mountain-climbers', 'high', 'floor'),
+    ('burpee', 'high', 'standing'),
+    ('dumbbell-thruster', 'low', 'standing')
+  ) as v(slug, impact, posture)
+where o.id = e.org_id
+  and o.slug = 'wild-wanderers-fitness'
+  and e.slug = v.slug
+  and (e.impact is null or e.posture is null);
+
 -- ── circuits: the quick source ──────────────────────────────
 alter table circuits
   add column params jsonb,
@@ -75,6 +127,9 @@ create policy "clients_insert_own_quick_circuits"
     and not is_published
     and approved_by is null
     and approved_at is null
+    -- Slugs name the coach's own circuits; a client never claims one.
+    and slug is null
+    and (created_by is null or created_by = auth.uid())
   );
 
 create policy "clients_update_own_quick_circuits"
@@ -93,6 +148,9 @@ create policy "clients_update_own_quick_circuits"
     and not is_published
     and approved_by is null
     and approved_at is null
+    -- Slugs name the coach's own circuits; a client never claims one.
+    and slug is null
+    and (created_by is null or created_by = auth.uid())
   );
 
 create policy "clients_delete_own_quick_circuits"

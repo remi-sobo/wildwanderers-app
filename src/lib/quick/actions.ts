@@ -77,6 +77,16 @@ export async function startQuickWorkout(
   if (ids.some((id) => !allowed.has(id))) return { ok: false, error: REBUILD };
 
   const supabase = await createClient();
+  // Housekeeping: a quick workout the client did not keep is only needed for
+  // the coach's weekly feed. Clear this client's older ones as they go.
+  await supabase
+    .from("circuits")
+    .delete()
+    .eq("source", "quick")
+    .eq("created_for", client.id)
+    .lt("created_at", new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString())
+    .or("params->>saved.is.null,params->>saved.neq.true");
+
   const { data: circuit, error } = await supabase
     .from("circuits")
     .insert({
