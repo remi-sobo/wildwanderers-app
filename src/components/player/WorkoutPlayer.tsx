@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Leaf, Music, Pause, Play, Repeat2, SkipBack, SkipForward, Volume2, VolumeX, X } from "lucide-react";
 import {
   buildCues,
@@ -418,8 +419,9 @@ export function WorkoutPlayer({
     runStartRef.current = performance.now();
     holdScreen();
     setMusicLevel(MUSIC_LEVEL, 1.5);
+    playMusic();
     setPhase("running");
-  }, [holdScreen, setMusicLevel]);
+  }, [holdScreen, setMusicLevel, playMusic]);
 
   const pause = useCallback(() => {
     if (runStartRef.current === null) return;
@@ -479,6 +481,43 @@ export function WorkoutPlayer({
     });
   }, []);
 
+  // ── The X ──────────────────────────────────────────────────
+  // Always on screen once a workout has started, the welcome and send-off
+  // included. It stops everything where it is and asks. "Keep going" picks up
+  // exactly there; "End" leaves, and an unfinished workout logs nothing.
+  const router = useRouter();
+  const [asking, setAsking] = useState(false);
+  // What the X interrupted, so "Keep going" restarts only that.
+  const heldRef = useRef({ clock: false, bookend: false });
+
+  const askToEnd = useCallback(() => {
+    const v = bookendRef.current;
+    const bookendPlaying = !!v && !!v.getAttribute("src") && !v.paused;
+    heldRef.current = { clock: runStartRef.current !== null, bookend: bookendPlaying };
+    if (heldRef.current.clock) pause();
+    if (bookendPlaying) v!.pause();
+    pauseMusic();
+    setAsking(true);
+  }, [pause, pauseMusic]);
+
+  const keepGoing = useCallback(() => {
+    setAsking(false);
+    const held = heldRef.current;
+    heldRef.current = { clock: false, bookend: false };
+    if (held.clock) resume();
+    if (held.bookend) {
+      bookendRef.current?.play().catch(() => setNeedsTap(true));
+      playMusic();
+    }
+  }, [resume, playMusic]);
+
+  const endWorkout = useCallback(() => {
+    pauseMusic();
+    stopBookend();
+    releaseScreen();
+    router.push(backHref);
+  }, [pauseMusic, stopBookend, releaseScreen, router, backHref]);
+
   useEffect(() => {
     if (phase !== "running") return;
     const onKey = (e: KeyboardEvent) => {
@@ -488,10 +527,11 @@ export function WorkoutPlayer({
         else pause();
       } else if (e.key === "ArrowRight") skip(1);
       else if (e.key === "ArrowLeft") skip(-1);
+      else if (e.key === "Escape") askToEnd();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [phase, paused, pause, resume, skip]);
+  }, [phase, paused, pause, resume, skip, askToEnd]);
 
   const state = clockAt(timeline, elapsed);
 
@@ -509,8 +549,58 @@ export function WorkoutPlayer({
   // One video element for the intro and the outro, kept mounted through every
   // phase so the tap on Start covers both.
   const bookendOn = phase === "opening" || phase === "closing";
+  const live = phase === "opening" || phase === "running" || phase === "closing";
   const bookend = (
     <>
+    {live ? (
+      <button
+        type="button"
+        onClick={askToEnd}
+        aria-label="Close"
+        className="fixed z-[90] flex h-11 w-11 items-center justify-center rounded-full bg-forest-deep/85 text-bone shadow-[0_4px_14px_rgba(0,0,0,.25)] backdrop-blur transition-colors hover:bg-forest-deep"
+        style={
+          phase === "running"
+            ? // Beside the timer block, which holds the corner itself.
+              { ...STAGE, left: `calc(${u(48)} + ${u(300)} + 10px)`, top: `max(${u(48)}, env(safe-area-inset-top))` }
+            : { left: "max(14px, env(safe-area-inset-left))", top: "max(14px, env(safe-area-inset-top))" }
+        }
+      >
+        <X size={20} aria-hidden="true" />
+      </button>
+    ) : null}
+    {asking ? (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="end-workout-title"
+        className="fixed inset-0 z-[95] flex items-center justify-center bg-forest-deep/92 px-6 text-center text-bone"
+      >
+        <div className="flex max-w-md flex-col items-center gap-5">
+          <p id="end-workout-title" className="font-[family-name:var(--font-display)] text-[clamp(30px,5vw,52px)] leading-none">
+            End workout?
+          </p>
+          <p className="text-[14px] text-bone/75">Everything is paused. Keep going and you pick up right where you stopped.</p>
+          <div className="flex flex-wrap items-center justify-center gap-4">
+            <button
+              type="button"
+              onClick={keepGoing}
+              autoFocus
+              className="inline-flex min-h-[52px] items-center gap-2 rounded-full bg-amber px-8 text-[16px] font-semibold text-[#23170c] transition-colors hover:bg-amber-deep"
+            >
+              <Play size={18} aria-hidden="true" />
+              Keep going
+            </button>
+            <button
+              type="button"
+              onClick={endWorkout}
+              className="inline-flex min-h-[52px] items-center rounded-full border border-bone/40 px-8 text-[16px] font-semibold text-bone transition-colors hover:bg-bone/10"
+            >
+              End
+            </button>
+          </div>
+        </div>
+      </div>
+    ) : null}
     {hasMusic ? (
       // eslint-disable-next-line jsx-a11y/media-has-caption
       <audio ref={musicRef} crossOrigin="anonymous" preload="auto" onEnded={nextTrack} onError={nextTrack} className="hidden" />
@@ -903,7 +993,7 @@ export function WorkoutPlayer({
       />
 
       {/* Paused. */}
-      {paused ? (
+      {paused && !asking ? (
         <div className="absolute inset-0 z-[6] flex flex-col items-center justify-center gap-5 bg-forest-deep/88 px-6 text-center text-bone">
           <p className="font-[family-name:var(--font-display)] text-[clamp(30px,5vw,56px)] leading-none">Paused</p>
           <p className="text-[14px] text-bone/75">{formatClock(state.totalLeftMs)} left. Pick up where you stopped.</p>
@@ -916,9 +1006,6 @@ export function WorkoutPlayer({
               <Play size={18} aria-hidden="true" />
               Resume
             </button>
-            <Link href={backHref} className="inline-flex min-h-[44px] items-center text-[14px] font-semibold text-bone/85 underline-offset-4 hover:underline">
-              End workout
-            </Link>
           </div>
         </div>
       ) : null}
@@ -930,9 +1017,6 @@ export function WorkoutPlayer({
         style={{ left: u(48), right: u(48), bottom: `calc(max(${u(44)}, env(safe-area-inset-bottom)) + ${u(60)} + 8px)` }}
       >
         <div className="flex items-center gap-2">
-          <button type="button" onClick={pause} aria-label="Pause, with the choice to end" className={ctl}>
-            <X size={18} aria-hidden="true" />
-          </button>
           <button type="button" onClick={() => skip(-1)} aria-label="Back one interval" className={ctl}>
             <SkipBack size={18} aria-hidden="true" />
           </button>
