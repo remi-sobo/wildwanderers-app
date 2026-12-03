@@ -6,7 +6,7 @@ import { createMusicTicket } from "@/lib/circuits/actions";
 import { createClient } from "@/lib/supabase/client";
 import { CLIP_BUCKET, MUSIC_TRACKS } from "@/lib/exercises/library";
 
-// The music that plays under a workout. Up to three tracks, played in turn.
+// The music that plays under a workout. Up to eight tracks, played in turn.
 // Staff upload or replace them here; the player picks them up on its own.
 export function MusicCard({ tracks }: { tracks: { slot: number; url: string }[] }) {
   const router = useRouter();
@@ -46,7 +46,7 @@ export function MusicCard({ tracks }: { tracks: { slot: number; url: string }[] 
     <div className="rounded-2xl border border-[color:var(--border-hair)] bg-card p-6 shadow-[var(--shadow-card)]">
       <p className="eyebrow text-bark">Workout music</p>
       <p className="mt-2 max-w-2xl text-[13.5px] leading-[1.55] text-[color:var(--color-text-muted)]">
-        Up to three tracks that play in turn under a workout, kept low so the beeps stay clear. Anyone
+        Up to eight tracks that play in turn under a workout, kept low so the beeps stay clear. Anyone
         can turn the music off for themselves. Use music you have the rights to play.
       </p>
       {error ? (

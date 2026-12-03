@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Leaf, Music, Pause, Play, Repeat2, SkipBack, SkipForward, Volume2, VolumeX, X } from "lucide-react";
@@ -70,14 +71,7 @@ function shown(move: PlayableMove, useSubstitution: boolean): PlayableClip {
   return useSubstitution && move.substitution ? move.substitution : move;
 }
 
-export function WorkoutPlayer({
-  circuit,
-  backHref,
-  canLog,
-  outdoor,
-  startOutside = false,
-  music = [],
-}: {
+type PlayerProps = {
   circuit: PlayableCircuit;
   backHref: string;
   // True for a client: finishing leaves a check-in in their history.
@@ -88,7 +82,33 @@ export function WorkoutPlayer({
   startOutside?: boolean;
   // Signed links to the org's music tracks, played in turn under the workout.
   music?: string[];
-}) {
+};
+
+const noSubscribe = () => () => {};
+
+// The player takes the whole screen, so it is drawn at the top of the page,
+// outside the app shell. Inside the shell its layers sat under the side rail
+// and the phone's bottom bar, which hid the left of the stage and the bar.
+// The org's colour overrides live on the shell, so they are passed back in.
+export function WorkoutPlayer({ theme, ...props }: PlayerProps & { theme?: React.CSSProperties }) {
+  const onClient = useSyncExternalStore(noSubscribe, () => true, () => false);
+  if (!onClient) return null;
+  return createPortal(
+    <div className="contents" style={theme}>
+      <PlayerScreens {...props} />
+    </div>,
+    document.body,
+  );
+}
+
+function PlayerScreens({
+  circuit,
+  backHref,
+  canLog,
+  outdoor,
+  startOutside = false,
+  music = [],
+}: PlayerProps) {
   const [useSub, setUseSub] = useState(false);
   const timeline = useMemo(
     () =>

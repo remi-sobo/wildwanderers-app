@@ -100,8 +100,18 @@ export function outdoorClipPath(orgId: string, kind: OutdoorClipKind): string {
   return `${orgId}/${OUTDOOR_CLIPS[kind]}`;
 }
 
-// The org's music for the player: up to three tracks it plays in turn.
-export const MUSIC_TRACKS = ["_music-1.mp3", "_music-2.mp3", "_music-3.mp3"] as const;
+// The org's music for the player: up to eight tracks it plays in turn. Eight
+// songs of about three minutes cover a half hour workout without a repeat.
+export const MUSIC_TRACKS = [
+  "_music-1.mp3",
+  "_music-2.mp3",
+  "_music-3.mp3",
+  "_music-4.mp3",
+  "_music-5.mp3",
+  "_music-6.mp3",
+  "_music-7.mp3",
+  "_music-8.mp3",
+] as const;
 export function musicPath(orgId: string, slot: number): string | null {
   const name = MUSIC_TRACKS[slot - 1];
   return name ? `${orgId}/${name}` : null;
