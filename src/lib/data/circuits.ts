@@ -65,6 +65,8 @@ export async function listCircuits(opts: { includeQuick: boolean } = { includeQu
 
 export type PlayableClip = {
   name: string;
+  // From the library's fixed list for a tagged movement; null otherwise.
+  equipment: string | null;
   // "left_right" moves get a switch at the halfway point.
   sides: string | null;
   clipUrl: string | null;
@@ -90,12 +92,13 @@ type MovementRow = {
   id: string;
   title: string;
   sides: string | null;
+  equipment: string | null;
   substitution_id: string | null;
   clip_path: string | null;
   poster_path: string | null;
 };
 
-const MOVEMENT_COLUMNS = "id, title, sides, substitution_id, clip_path, poster_path";
+const MOVEMENT_COLUMNS = "id, title, sides, equipment, substitution_id, clip_path, poster_path";
 
 // One circuit, ready to play: its moves in order with short-lived signed links
 // to each clip and poster. Returns null when the circuit does not exist or the
@@ -141,6 +144,7 @@ export async function getPlayableCircuit(id: string): Promise<PlayableCircuit | 
   );
   const clipOf = (m: MovementRow): PlayableClip => ({
     name: m.title,
+    equipment: m.equipment,
     sides: m.sides,
     clipUrl: m.clip_path ? (urls.get(m.clip_path) ?? null) : null,
     posterUrl: m.poster_path ? (urls.get(m.poster_path) ?? null) : null,

@@ -17,6 +17,7 @@ import {
 } from "@/lib/circuits/timeline";
 import { logCircuitCompletion } from "@/lib/circuits/actions";
 import type { PlayableCircuit, PlayableClip, PlayableMove } from "@/lib/data/circuits";
+import { EQUIPMENT_LABEL, isEquipment } from "@/lib/exercises/library";
 
 // The in-app workout player: the approved Grizzly video's screen, run live
 // from a circuit instead of a rendered file.
@@ -650,6 +651,14 @@ export function WorkoutPlayer({
   // ── Before the workout ─────────────────────────────────────
   if (phase === "intro" || phase === "opening" || !seg) {
     const empty = timeline.workBlocks === 0;
+    // What to have on hand, from the moves as they will be shown.
+    const gear = [
+      ...new Set(
+        circuit.moves
+          .map((m) => (shown(m, useSub).equipment ?? "").toLowerCase())
+          .filter((e) => isEquipment(e) && e !== "none"),
+      ),
+    ].map((e) => (isEquipment(e) ? EQUIPMENT_LABEL[e].toLowerCase() : e));
     return (
       <>
       {bookend}
@@ -662,6 +671,11 @@ export function WorkoutPlayer({
               <p className="mt-3 text-[15px] text-bone/80">
                 {minutes} min, {timeline.rounds.length} {timeline.rounds.length === 1 ? "round" : "rounds"},{" "}
                 {circuit.format.work_s} seconds on and {circuit.format.rest_s} off.
+              </p>
+            ) : null}
+            {!empty ? (
+              <p className="mt-1 text-[15px] text-bone/80">
+                {gear.length === 0 ? "No equipment needed." : `You will need: ${gear.join(", ")}.`}
               </p>
             ) : null}
           </div>
@@ -696,6 +710,29 @@ export function WorkoutPlayer({
               />
               Use the no-equipment versions
             </label>
+          ) : null}
+
+          {!empty && hasMusic ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-[14px] text-bone/90">Music</span>
+              <div className="inline-flex rounded-full bg-bone/10 p-1" role="group" aria-label="Music">
+                {[true, false].map((want) => (
+                  <button
+                    key={String(want)}
+                    type="button"
+                    aria-pressed={musicOn === want}
+                    onClick={() => {
+                      if (musicOn !== want) toggleMusic();
+                    }}
+                    className={`min-h-[40px] rounded-full px-5 text-[14px] font-semibold transition-colors ${
+                      musicOn === want ? "bg-bone text-forest-deep" : "text-bone/80 hover:text-bone"
+                    }`}
+                  >
+                    {want ? "On" : "Off"}
+                  </button>
+                ))}
+              </div>
+            </div>
           ) : null}
 
           {!empty && hasOutdoorClips ? (
