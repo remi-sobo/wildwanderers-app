@@ -4,6 +4,14 @@ A running log of where the build is. Update it at the end of every work session,
 newest at the top. This is the fast answer to "where are we."
 
 ## Status
+Coach builder, on branch quick/coach-builder, 2026-12-02 (not pushed):
+Gabe can build a workout himself at /fitness/workouts/new, from a Build a
+workout button on Timed workouts. It is the client's Quick Workout builder
+with a name field: same fixed rules, same swaps, no AI. Save and play
+stores it as a coach workout (source coach, not shared) and opens the
+player; he shares it from Timed workouts when it is ready. No schema
+change. Not tried in a browser.
+
 Player above the shell and eight music tracks, on branch
 library/player-above-shell, 2026-12-02: the overlay port and music merged
 as #33 with migration 20261203000003 applied to production (the clips
