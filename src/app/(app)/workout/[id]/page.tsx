@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth/require-user";
 import { getPlayableCircuit } from "@/lib/data/circuits";
 import { getPlayerMedia } from "@/lib/circuits/outdoor-clips";
+import { getMyOrg } from "@/lib/data/org";
+import { orgThemeStyle } from "@/lib/brand/theme";
 import { WorkoutPlayer } from "@/components/player/WorkoutPlayer";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +26,7 @@ export default async function WorkoutPage({
   const { profile } = await requireUser();
   const circuit = await getPlayableCircuit(id);
   if (!circuit) notFound();
-  const media = await getPlayerMedia(profile.org_id);
+  const [media, org] = await Promise.all([getPlayerMedia(profile.org_id), getMyOrg()]);
 
   const isClient = profile.role === "client";
   return (
@@ -35,6 +37,7 @@ export default async function WorkoutPage({
       outdoor={{ introUrl: media.introUrl, outroUrl: media.outroUrl }}
       music={media.music.map((m) => m.url)}
       startOutside={outside === "1"}
+      theme={orgThemeStyle(org?.primary_color ?? null, org?.secondary_color ?? null)}
     />
   );
 }
