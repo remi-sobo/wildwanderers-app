@@ -17,8 +17,12 @@ import {
   CLIP_BUCKET,
   EQUIPMENT,
   EQUIPMENT_LABEL,
+  IMPACTS,
+  IMPACT_LABEL,
   LEVELS,
   LEVEL_LABEL,
+  POSTURES,
+  POSTURE_LABEL,
   SIDES,
   SIDES_LABEL,
   isEquipment,
@@ -51,6 +55,8 @@ export type ComposerInitial = {
   clipPath: string;
   posterPath: string;
   clipSeconds: number | null;
+  impact: string;
+  posture: string;
   // Short-lived signed links to the stored clip and poster, for the preview.
   clipUrl: string | null;
   posterUrl: string | null;
@@ -79,6 +85,8 @@ const EMPTY: ComposerInitial = {
   clipPath: "",
   posterPath: "",
   clipSeconds: null,
+  impact: "",
+  posture: "",
   clipUrl: null,
   posterUrl: null,
 };
@@ -137,6 +145,8 @@ export function ExerciseComposer({
   const [muscles, setMuscles] = useState(start.muscles);
   const [level, setLevel] = useState(start.level);
   const [sides, setSides] = useState(start.sides);
+  const [impact, setImpact] = useState(start.impact);
+  const [posture, setPosture] = useState(start.posture);
   const [substitutionId, setSubstitutionId] = useState(start.substitutionId);
   const [substitutionNote, setSubstitutionNote] = useState(start.substitutionNote);
   const [clipPath, setClipPath] = useState(start.clipPath);
@@ -266,6 +276,8 @@ export function ExerciseComposer({
       clipPath: inLibrary ? clipPath : "",
       posterPath: inLibrary ? posterPath : "",
       clipSeconds: inLibrary ? clipSeconds : null,
+      impact: inLibrary ? impact : "",
+      posture: inLibrary ? posture : "",
     };
   }
 
@@ -447,6 +459,35 @@ export function ExerciseComposer({
                   {SIDES.map((sd) => (
                     <option key={sd} value={sd}>
                       {SIDES_LABEL[sd]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="impact" className={labelClass}>
+                  Impact
+                </label>
+                <select id="impact" value={impact} onChange={(e) => setImpact(e.target.value)} className={selectClass}>
+                  <option value="">Not set</option>
+                  {IMPACTS.map((v) => (
+                    <option key={v} value={v}>
+                      {IMPACT_LABEL[v]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="posture" className={labelClass}>
+                  Position
+                </label>
+                <select id="posture" value={posture} onChange={(e) => setPosture(e.target.value)} className={selectClass}>
+                  <option value="">Not set</option>
+                  {POSTURES.map((v) => (
+                    <option key={v} value={v}>
+                      {POSTURE_LABEL[v]}
                     </option>
                   ))}
                 </select>

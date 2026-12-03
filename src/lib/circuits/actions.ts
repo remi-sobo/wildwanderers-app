@@ -7,7 +7,10 @@ import { requireOwnerOrCoach } from "@/lib/auth/require-owner-or-coach";
 import { getMyClient } from "@/lib/data/training";
 import { getPlayableCircuit } from "@/lib/data/circuits";
 import { auditLog } from "@/lib/audit/log";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { CLIP_BUCKET, MAX_CLIP_BYTES, outdoorClipPath, type OutdoorClipKind } from "@/lib/exercises/library";
 import { buildTimeline, wholeMinutes, type CircuitFormat } from "@/lib/circuits/timeline";
+import { FOCUS_LABEL, readParams } from "@/lib/quick/rules";
 
 export type CircuitResult = { ok: boolean; error: string | null };
 
@@ -45,6 +48,33 @@ export async function setCircuitPublished(id: string, published: boolean): Promi
   return { ok: true, error: null };
 }
 
+export type OutdoorTicket = { ok: true; path: string; token: string } | { ok: false; error: string };
+
+// A one-time signed upload link for the org's outdoor intro or outro. Staff
+// only, and the path is fixed inside the caller's own org folder, so a new
+// upload replaces the old clip and nothing else can be written.
+export async function createOutdoorClipTicket(kind: OutdoorClipKind, sizeBytes: number): Promise<OutdoorTicket> {
+  const { profile } = await requireOwnerOrCoach();
+  if (!profile.org_id) return { ok: false, error: "Your account is not attached to an org yet." };
+  if (kind !== "intro" && kind !== "outro") return { ok: false, error: "Could not start the upload. Try again." };
+  if (!Number.isFinite(sizeBytes) || sizeBytes <= 0) return { ok: false, error: "That file looked empty." };
+  if (sizeBytes > MAX_CLIP_BYTES) return { ok: false, error: "That clip is over 25MB. Keep it short, around 15 seconds." };
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return { ok: false, error: "Uploads are not set up yet." };
+
+  const path = outdoorClipPath(profile.org_id, kind);
+  const admin = createAdminClient();
+  const { data, error } = await admin.storage.from(CLIP_BUCKET).createSignedUploadUrl(path, { upsert: true });
+  if (error || !data) return { ok: false, error: "Could not start the upload. Try again." };
+
+  await auditLog({
+    actorId: profile.id,
+    orgId: profile.org_id,
+    action: `outdoor_clip.upload_${kind}`,
+    entityTable: "storage.objects",
+  });
+  return { ok: true, path, token: data.token };
+}
+
 export type CompletionResult = { logged: boolean };
 
 // A client finished a circuit in the player. Leaves a plain check-in in their
@@ -60,11 +90,11 @@ export async function logCircuitCompletion(circuitId: string): Promise<Completio
   const supabase = await createClient();
   const { data: circuit } = await supabase
     .from("circuits")
-    .select("id, name, format")
+    .select("id, name, format, source, params")
     .eq("id", circuitId)
     .maybeSingle();
   if (!circuit) return { logged: false };
-  const c = circuit as { id: string; name: string; format: CircuitFormat };
+  const c = circuit as { id: string; name: string; format: CircuitFormat; source: string; params: unknown };
 
   // The same moves the player ran: only the ones this client can read.
   const playable = await getPlayableCircuit(c.id);
@@ -74,7 +104,17 @@ export async function logCircuitCompletion(circuitId: string): Promise<Completio
   );
   if (timeline.workBlocks === 0) return { logged: false };
 
-  const body = `Completed ${c.name}, ${wholeMinutes(timeline.totalMs)} min.`;
+  // A quick workout reads as the choices the client made; any other circuit
+  // by its name and length. Training data only, nothing about the body.
+  const quick = c.source === "quick" ? readParams(c.params) : null;
+  const body = quick
+    ? `Quick workout, ${FOCUS_LABEL[quick.focus]}, ${quick.minutes} min, done.`
+    : `Completed ${c.name}, ${wholeMinutes(timeline.totalMs)} min.`;
+  if (c.source === "quick") {
+    // Stamp it for the coach's feed. RLS lets a client update only their own
+    // quick workout; a failure here never blocks the check-in.
+    await supabase.from("circuits").update({ completed_at: new Date().toISOString() }).eq("id", c.id);
+  }
   // One finish, one line: the same workout cannot be logged again for ten
   // minutes, however many times this is called.
   const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();

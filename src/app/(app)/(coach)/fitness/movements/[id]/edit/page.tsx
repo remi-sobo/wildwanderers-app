@@ -30,6 +30,8 @@ export default async function EditMovementPage({ params }: { params: Promise<{ i
     clipPath: m.clip_path ?? "",
     posterPath: m.poster_path ?? "",
     clipSeconds: m.clip_seconds,
+    impact: m.impact ?? "",
+    posture: m.posture ?? "",
     clipUrl: m.clip_url,
     posterUrl: m.poster_url,
   };

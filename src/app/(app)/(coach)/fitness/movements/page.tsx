@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ChevronLeft, Plus, Upload } from "lucide-react";
 import { getManagedMovements } from "@/lib/data/exercises";
 import { MovementsList } from "@/components/coach/MovementsList";
+import { AREAS, AREA_LABEL } from "@/lib/exercises/library";
 
 // The exercise library, Gabe's to edit. Owner and coach reach it (the coach
 // layout guards the route; the write actions re-check). The plan builder pulls
@@ -44,6 +45,27 @@ export default async function MovementsPage() {
             Add movement
           </Link>
         </div>
+      </div>
+
+      {/* Where the clip library is thin, so the next shoot knows what to cover. */}
+      <div className="rounded-2xl border border-[color:var(--border-hair)] bg-card p-5 shadow-[var(--shadow-card)]">
+        <p className="eyebrow text-bark">Clips by area</p>
+        <p className="mt-1 text-[13px] text-[color:var(--color-text-muted)]">
+          Active movements with a clip. Quick workouts draw only from these.
+        </p>
+        <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
+          {AREAS.map((area) => {
+            const count = movements.filter((m) => m.is_active && m.clip_path && (m.areas ?? []).includes(area)).length;
+            return (
+              <div key={area} className="flex items-baseline gap-1.5">
+                <dd className={`font-[family-name:var(--font-display)] text-[20px] leading-none ${count === 0 ? "text-bark" : "text-forest-deep"}`}>
+                  {count}
+                </dd>
+                <dt className="text-[12.5px] text-[color:var(--color-text-muted)]">{AREA_LABEL[area]}</dt>
+              </div>
+            );
+          })}
+        </dl>
       </div>
 
       <MovementsList movements={movements} />

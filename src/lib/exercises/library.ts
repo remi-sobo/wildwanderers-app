@@ -18,6 +18,12 @@ export const AREAS = [
 export const EQUIPMENT = ["none", "dumbbell", "kettlebell", "band", "step"] as const;
 export const LEVELS = ["foundation", "build", "challenge"] as const;
 export const SIDES = ["both", "alternating", "left_right"] as const;
+// What Quick Workout reads: "No jumping" leaves out high impact, and a round
+// is ordered standing first so people get down to the floor once.
+export const IMPACTS = ["low", "high"] as const;
+export const POSTURES = ["standing", "floor"] as const;
+export const IMPACT_LABEL: Record<(typeof IMPACTS)[number], string> = { low: "Low, no jumping", high: "High, it has jumping" };
+export const POSTURE_LABEL: Record<(typeof POSTURES)[number], string> = { standing: "Standing", floor: "On the floor" };
 
 export type Area = (typeof AREAS)[number];
 export type Equipment = (typeof EQUIPMENT)[number];
@@ -85,6 +91,15 @@ export function posterPathFor(orgId: string, slug: string): string {
   return `${orgId}/${slug}.jpg`;
 }
 
+// An org's own clips that are not movements: the short pieces to camera that
+// open and close an outdoor workout. The leading underscore keeps them clear
+// of every movement file, since a slug can never contain one.
+export const OUTDOOR_CLIPS = { intro: "_outdoor-intro.mp4", outro: "_outdoor-outro.mp4" } as const;
+export type OutdoorClipKind = keyof typeof OUTDOOR_CLIPS;
+export function outdoorClipPath(orgId: string, kind: OutdoorClipKind): string {
+  return `${orgId}/${OUTDOOR_CLIPS[kind]}`;
+}
+
 // A stored path is only ever signed for the org that owns its folder.
 export function pathBelongsToOrg(path: string, orgId: string): boolean {
   if (!orgId || path.includes("..")) return false;
@@ -110,6 +125,9 @@ export const CSV_COLUMNS = [
   "substitution_slug",
   "clip_filename",
 ] as const;
+
+// Two more columns the file may carry. Older files without them still import.
+export const CSV_OPTIONAL_COLUMNS = ["impact", "posture"] as const;
 
 export const MAX_IMPORT_ROWS = 500;
 
@@ -177,6 +195,8 @@ export type ImportRow = {
   sides: string | null;
   substitutionSlug: string | null;
   clipFilename: string | null;
+  impact: string | null;
+  posture: string | null;
 };
 
 export type ParsedImport =
@@ -195,7 +215,10 @@ export function parseImportCsv(text: string): ParsedImport {
   if (table.length - 1 > MAX_IMPORT_ROWS) {
     return { ok: false, error: `That file has more than ${MAX_IMPORT_ROWS} rows. Split it and import in parts.` };
   }
-  const at = (row: string[], col: (typeof CSV_COLUMNS)[number]) => (row[header.indexOf(col)] ?? "").trim();
+  const at = (row: string[], col: (typeof CSV_COLUMNS)[number] | (typeof CSV_OPTIONAL_COLUMNS)[number]) => {
+    const i = header.indexOf(col);
+    return i === -1 ? "" : (row[i] ?? "").trim();
+  };
 
   const rows: ImportRow[] = table.slice(1).map((r, i) => ({
     line: i + 2,
@@ -208,6 +231,8 @@ export function parseImportCsv(text: string): ParsedImport {
     sides: at(r, "sides").toLowerCase().replace(/[\s-]+/g, "_") || null,
     substitutionSlug: at(r, "substitution_slug").toLowerCase() || null,
     clipFilename: at(r, "clip_filename") || null,
+    impact: at(r, "impact").toLowerCase() || null,
+    posture: at(r, "posture").toLowerCase() || null,
   }));
   return { ok: true, rows };
 }
@@ -226,6 +251,8 @@ export type ExistingMovement = {
   substitution_id: string | null;
   clip_path: string | null;
   poster_path: string | null;
+  impact?: string | null;
+  posture?: string | null;
 };
 
 export type PlannedRow = {
@@ -267,6 +294,8 @@ function rowProblems(row: ImportRow): string[] {
   else if (!isEquipment(row.equipment)) out.push(`Unknown equipment: ${row.equipment}.`);
   if (row.level && !(LEVELS as readonly string[]).includes(row.level)) out.push(`Unknown level: ${row.level}.`);
   if (row.sides && !(SIDES as readonly string[]).includes(row.sides)) out.push(`Unknown sides: ${row.sides}.`);
+  if (row.impact && !(IMPACTS as readonly string[]).includes(row.impact)) out.push(`Unknown impact: ${row.impact}.`);
+  if (row.posture && !(POSTURES as readonly string[]).includes(row.posture)) out.push(`Unknown posture: ${row.posture}.`);
   if (row.substitutionSlug && row.substitutionSlug === row.slug) out.push("A movement cannot be its own substitution.");
   if (row.clipFilename && !/\.mp4$/i.test(row.clipFilename)) out.push("The clip needs to be an MP4 file.");
   return out;
@@ -384,6 +413,8 @@ export function planImport(rows: ImportRow[], existing: ExistingMovement[], onHa
       match.equipment === row.equipment &&
       (row.level === null || match.level === row.level) &&
       (row.sides === null || match.sides === row.sides) &&
+      (row.impact === null || (match.impact ?? null) === row.impact) &&
+      (row.posture === null || (match.posture ?? null) === row.posture) &&
       substitutionSame &&
       !hasClipFile &&
       !hasPosterFile;

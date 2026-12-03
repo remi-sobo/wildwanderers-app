@@ -278,3 +278,95 @@ begin
   assert (select count(*) from circuit_items i join circuits c on c.id = i.circuit_id
           where c.org_id = ww and c.slug = 'the-grizzly') = 9, '9: exactly nine items in The Grizzly';
 end $$;
+
+-- ── 10. A client's own quick workouts, and nothing more ───────
+-- (migration 20261203000002_quick_workouts)
+begin;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a3');
+do $$
+declare fmt jsonb := '{"rounds":1,"sets_per_round":3,"work_s":45,"rest_s":15,"round_rest_s":60,"ready_s":15}';
+begin
+  -- Their own quick workout, with a move, then stamped as finished.
+  insert into circuits (id, org_id, name, format, source, created_for, params) values
+    ('d0000000-0000-0000-0000-0000000000c1', 'a0000000-0000-0000-0000-00000000000a', 'Quick', fmt, 'quick',
+     'c0000000-0000-0000-0000-0000000000a3', '{"focus":"lower","minutes":10,"where":"home"}');
+  insert into circuit_items (org_id, circuit_id, round, position, movement_id) values
+    ('a0000000-0000-0000-0000-00000000000a', 'd0000000-0000-0000-0000-0000000000c1', 1, 1, 'e0000000-0000-0000-0000-0000000000a1');
+  update circuits set completed_at = now() where id = 'd0000000-0000-0000-0000-0000000000c1';
+  assert (select completed_at is not null from circuits where id = 'd0000000-0000-0000-0000-0000000000c1'), '10: a client stamps their own quick workout';
+
+  begin
+    insert into circuits (org_id, name, format, source, created_for) values
+      ('a0000000-0000-0000-0000-00000000000a', 'For two', fmt, 'quick', 'c0000000-0000-0000-0000-0000000000a5');
+    assert false, '10: not a quick workout for another client';
+  exception when insufficient_privilege then null; end;
+  begin
+    insert into circuits (org_id, name, format, source, created_for) values
+      ('a0000000-0000-0000-0000-00000000000a', 'As coach', fmt, 'coach', 'c0000000-0000-0000-0000-0000000000a3');
+    assert false, '10: not a coach circuit, even for themself';
+  exception when insufficient_privilege then null; end;
+  begin
+    insert into circuits (org_id, name, format, source, created_for) values
+      ('b0000000-0000-0000-0000-00000000000b', 'Other org', fmt, 'quick', 'c0000000-0000-0000-0000-0000000000a3');
+    assert false, '10: not in another org';
+  exception when insufficient_privilege then null; end;
+  begin
+    update circuits set slug = 'the-next-one' where id = 'd0000000-0000-0000-0000-0000000000c1';
+    assert false, '10: a client cannot claim a slug';
+  exception when insufficient_privilege then null; end;
+  begin
+    update circuits set created_by = '00000000-0000-0000-0000-0000000000a1' where id = 'd0000000-0000-0000-0000-0000000000c1';
+    assert false, '10: nor put another person''s name on it';
+  exception when insufficient_privilege then null; end;
+  begin
+    update circuits set is_published = true where id = 'd0000000-0000-0000-0000-0000000000c1';
+    assert false, '10: a quick workout is never published';
+  exception when insufficient_privilege or check_violation then null; end;
+  begin
+    update circuits set source = 'coach' where id = 'd0000000-0000-0000-0000-0000000000c1';
+    assert false, '10: a quick workout cannot be turned into a coach circuit';
+  exception when insufficient_privilege then null; end;
+  begin
+    insert into circuit_items (org_id, circuit_id, round, position, movement_id) values
+      ('a0000000-0000-0000-0000-00000000000a', 'd0000000-0000-0000-0000-0000000000a2', 5, 1, 'e0000000-0000-0000-0000-0000000000a1');
+    assert false, '10: no items into a published coach circuit they can read';
+  exception when insufficient_privilege then null; end;
+  -- A coach circuit made for them is still not theirs to change.
+  update circuits set name = 'Mine now' where id = 'd0000000-0000-0000-0000-0000000000a3';
+  delete from circuits where id = 'd0000000-0000-0000-0000-0000000000a3';
+end $$;
+reset role;
+do $$ begin
+  assert (select name from circuits where id = 'd0000000-0000-0000-0000-0000000000a3') = 'A for one', '10: the coach''s circuit is untouched';
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a5');
+do $$ begin
+  assert (select count(*) from circuits where source = 'quick') = 0, '10: another client never sees it';
+  assert (select count(*) from circuit_items where circuit_id = 'd0000000-0000-0000-0000-0000000000c1') = 0, '10: nor its items';
+end $$;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a2');
+do $$ begin
+  assert (select count(*) from circuits where source = 'quick') = 1, '10: the coach reads it for the feed';
+end $$;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000b1');
+do $$ begin
+  assert (select count(*) from circuits where source = 'quick') = 0, '10: another org''s owner does not';
+end $$;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a3');
+do $$ begin
+  delete from circuits where id = 'd0000000-0000-0000-0000-0000000000c1';
+  assert (select count(*) from circuits where id = 'd0000000-0000-0000-0000-0000000000c1') = 0, '10: and the client can delete their own';
+end $$;
+rollback;
+do $$
+declare ww uuid := (select id from organizations where slug = 'wild-wanderers-fitness');
+begin
+  assert (select impact from exercise_library where org_id = ww and slug = 'squat-jump') = 'high', '10: squat jump is marked high impact';
+  assert (select count(*) from exercise_library where org_id = ww and impact = 'high') = 1, '10: and only movements that exist were marked';
+  assert (select count(*) from exercise_library where org_id = ww and slug is not null and (impact is null or posture is null)) = 0,
+         '10: every seeded library movement has impact and posture';
+  assert (select posture from exercise_library where org_id = ww and slug = 'glute-bridge-march') = 'floor', '10: posture comes from the list';
+end $$;

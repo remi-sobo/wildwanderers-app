@@ -255,7 +255,8 @@ export function MovementImport() {
           </label>
           <input id="csv" type="file" accept=".csv,text/csv" onChange={onPickCsv} disabled={busy !== null} className={fileClass} />
           <p className="mt-2 text-[12px] leading-[1.5] text-[color:var(--color-text-faint)]">
-            Columns: {CSV_COLUMNS.join(", ")}. For more than one area or muscle in a cell, separate
+            Columns: {CSV_COLUMNS.join(", ")}. Optional: impact (low or high) and posture
+            (standing or floor). For more than one area or muscle in a cell, separate
             them with a | mark. A blank muscles, level, sides or substitution cell leaves that
             field as it is on a movement already in the library.
           </p>

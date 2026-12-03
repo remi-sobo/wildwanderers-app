@@ -48,6 +48,8 @@ export type ManagedMovement = LibraryItem & {
   clip_path: string | null;
   poster_path: string | null;
   clip_seconds: number | null;
+  impact: string | null;
+  posture: string | null;
 };
 
 // One movement for the edit screen, with short-lived signed links to its clip
@@ -55,7 +57,7 @@ export type ManagedMovement = LibraryItem & {
 export type EditableMovement = ManagedMovement & { clip_url: string | null; poster_url: string | null };
 
 const MANAGED_COLUMNS =
-  "id, title, kind, muscle_group, equipment, media_url, default_sets, default_reps, cues, instructions, is_active, sort_order, slug, areas, muscles, level, sides, substitution_id, substitution_note, clip_path, poster_path, clip_seconds";
+  "id, title, kind, muscle_group, equipment, media_url, default_sets, default_reps, cues, instructions, is_active, sort_order, slug, areas, muscles, level, sides, substitution_id, substitution_note, clip_path, poster_path, clip_seconds, impact, posture";
 
 // Every movement in the org, staff-facing. RLS lets owner and coach read the
 // full library (active and retired); a client never reaches this path.
