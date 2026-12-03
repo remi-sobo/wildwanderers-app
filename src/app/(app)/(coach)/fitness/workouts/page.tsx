@@ -33,6 +33,12 @@ export default async function TimedWorkoutsPage() {
           Workouts that play live in the app, with your clips, the countdown and the beeps. Play
           one to check it, then share it when it is ready for clients.
         </p>
+        <Link
+          href="/fitness/workouts/new"
+          className="mt-4 inline-flex min-h-[44px] items-center rounded-full bg-amber px-6 text-[14px] font-semibold text-[#23170c] transition-colors hover:bg-amber-deep"
+        >
+          Build a workout
+        </Link>
       </div>
 
       {circuits.length === 0 ? (

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Play, Shuffle } from "lucide-react";
-import { startQuickWorkout } from "@/lib/quick/actions";
+import { saveCoachWorkout, startQuickWorkout } from "@/lib/quick/actions";
 import { buildTimeline, wholeMinutes } from "@/lib/circuits/timeline";
 import { EQUIPMENT_LABEL, type Equipment } from "@/lib/exercises/library";
 import {
@@ -63,7 +63,17 @@ function newSeed(): number {
   return Math.floor(Math.random() * 2_000_000_000);
 }
 
-export function QuickWorkoutBuilder({ library, posters }: { library: QuickMove[]; posters: Record<string, string> }) {
+export function QuickWorkoutBuilder({
+  library,
+  posters,
+  coach = false,
+}: {
+  library: QuickMove[];
+  posters: Record<string, string>;
+  // True on the coach's side: the workout gets a name and is saved as one of
+  // the coach's own timed workouts, to play and then share.
+  coach?: boolean;
+}) {
   const router = useRouter();
   const [where, setWhere] = useState<Where>("home");
   const [homeExtras, setHomeExtras] = useState<string[]>([]);
@@ -75,6 +85,7 @@ export function QuickWorkoutBuilder({ library, posters }: { library: QuickMove[]
   const [swaps, setSwaps] = useState<Record<string, string>>({});
   const [picking, setPicking] = useState<string | null>(null);
   const [keep, setKeep] = useState(false);
+  const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [starting, startTransition] = useTransition();
 
@@ -141,13 +152,14 @@ export function QuickWorkoutBuilder({ library, posters }: { library: QuickMove[]
 
   function start() {
     if (!built.ok) return;
+    if (coach && !name.trim()) {
+      setError("Give the workout a name.");
+      return;
+    }
     setError(null);
     startTransition(async () => {
-      const res = await startQuickWorkout(
-        choices,
-        rounds.map((round) => round.map((m) => m.id)),
-        keep,
-      );
+      const ids = rounds.map((round) => round.map((m) => m.id));
+      const res = coach ? await saveCoachWorkout(choices, ids, name) : await startQuickWorkout(choices, ids, keep);
       if (!res.ok) {
         setError(res.error);
         return;
@@ -159,7 +171,7 @@ export function QuickWorkoutBuilder({ library, posters }: { library: QuickMove[]
   return (
     <div className="flex flex-col gap-4">
       <div className={cardClass}>
-        <p className={stepLabel}>1. Where are you?</p>
+        <p className={stepLabel}>{coach ? "1. Where is it for?" : "1. Where are you?"}</p>
         <div className="mt-3 flex flex-wrap gap-2">
           {WHERES.map((w) => (
             <Chip key={w} on={where === w} onClick={() => setWhere(w)}>
@@ -223,7 +235,7 @@ export function QuickWorkoutBuilder({ library, posters }: { library: QuickMove[]
         </div>
         {FOCUSES.some((f) => !focusOpen(library, f)) ? (
           <p className="mt-2 text-[12px] text-[color:var(--color-text-faint)]">
-            A greyed choice opens once your coach adds clips for it.
+            {coach ? "A greyed choice opens once the library has clips for it." : "A greyed choice opens once your coach adds clips for it."}
           </p>
         ) : null}
         <label className="mt-4 flex min-h-[44px] items-center gap-3 text-[14px] text-ink">
@@ -335,15 +347,32 @@ export function QuickWorkoutBuilder({ library, posters }: { library: QuickMove[]
               ))}
             </ol>
 
-            <label className="mt-5 flex min-h-[44px] items-center gap-3 text-[14px] text-ink">
-              <input
-                type="checkbox"
-                checked={keep}
-                onChange={(e) => setKeep(e.target.checked)}
-                className="h-5 w-5 accent-[color:var(--color-forest)]"
-              />
-              Keep this in my workouts
-            </label>
+            {coach ? (
+              <label className="mt-5 block text-[13.5px] font-semibold text-ink">
+                Name this workout
+                <input
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  maxLength={80}
+                  placeholder="The name clients will see"
+                  className="mt-2 block min-h-[44px] w-full max-w-md rounded-xl border border-[color:var(--border-hair)] bg-white px-4 text-[15px] font-normal text-ink outline-none focus:border-forest"
+                />
+                <span className="mt-2 block text-[12.5px] font-normal text-[color:var(--color-text-faint)]">
+                  It saves to Timed workouts, not shared. Play it, then share it when it is ready.
+                </span>
+              </label>
+            ) : (
+              <label className="mt-5 flex min-h-[44px] items-center gap-3 text-[14px] text-ink">
+                <input
+                  type="checkbox"
+                  checked={keep}
+                  onChange={(e) => setKeep(e.target.checked)}
+                  className="h-5 w-5 accent-[color:var(--color-forest)]"
+                />
+                Keep this in my workouts
+              </label>
+            )}
 
             {error ? (
               <p role="alert" className="mt-3 text-[13.5px] text-[color:var(--color-state-error)]">
@@ -358,7 +387,7 @@ export function QuickWorkoutBuilder({ library, posters }: { library: QuickMove[]
               className="mt-4 inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-amber px-8 text-[16px] font-semibold text-[#23170c] shadow-[0_8px_20px_rgba(120,68,16,.22)] transition-colors hover:bg-amber-deep disabled:opacity-70 sm:w-auto"
             >
               <Play size={18} aria-hidden="true" />
-              {starting ? "Getting it ready" : "Start"}
+              {starting ? "Getting it ready" : coach ? "Save and play" : "Start"}
             </button>
           </>
         )}
