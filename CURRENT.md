@@ -4,6 +4,14 @@ A running log of where the build is. Update it at the end of every work session,
 newest at the top. This is the fast answer to "where are we."
 
 ## Status
+Delete a timed workout, on branch coach/delete-workout, 2026-12-03 (not
+pushed): Timed workouts gets a Delete button with a confirm step, on any
+workout that is not shared. A shared one has to stop sharing first. A
+client's own quick workout is never deleted from here. Moves go with the
+workout (cascade); each delete is audited. No schema change. Types and
+build pass; not tried in a browser. The coach builder merged as #35 and
+was checked live with a test save, since removed.
+
 Coach builder, on branch quick/coach-builder, 2026-12-02 (not pushed):
 Gabe can build a workout himself at /fitness/workouts/new, from a Build a
 workout button on Timed workouts. It is the client's Quick Workout builder
