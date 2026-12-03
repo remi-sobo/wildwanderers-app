@@ -1,0 +1,28 @@
+import { notFound } from "next/navigation";
+import { requireUser } from "@/lib/auth/require-user";
+import { getPlayableCircuit } from "@/lib/data/circuits";
+import { WorkoutPlayer } from "@/components/player/WorkoutPlayer";
+
+export const dynamic = "force-dynamic";
+
+// The workout player, shared by staff and clients. There is no role check
+// here on purpose: the circuit is read through the viewer's own RLS-scoped
+// client, so a client only ever reaches a published circuit or one made for
+// them, and anyone else gets a 404.
+export default async function WorkoutPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+
+  const { profile } = await requireUser();
+  const circuit = await getPlayableCircuit(id);
+  if (!circuit) notFound();
+
+  const isClient = profile.role === "client";
+  return (
+    <WorkoutPlayer
+      circuit={circuit}
+      backHref={isClient ? "/training" : "/fitness/workouts"}
+      canLog={isClient}
+    />
+  );
+}

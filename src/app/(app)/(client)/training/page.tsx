@@ -1,5 +1,7 @@
 import { getMyTraining, getMyWorkouts } from "@/lib/data/training";
 import { getPlanConversation } from "@/lib/data/plan-talk";
+import { listCircuits } from "@/lib/data/circuits";
+import { TimedWorkouts } from "@/components/client/TimedWorkouts";
 import { getSessionProfile } from "@/lib/auth/get-profile";
 import { ClientTraining } from "@/components/client/ClientTraining";
 import { MyWorkouts, type WorkoutTalk } from "@/components/client/MyWorkouts";
@@ -7,10 +9,11 @@ import { PlanTalk } from "@/components/plans/PlanTalk";
 import { EmptyState } from "@/components/ui/EmptyState";
 
 export default async function TrainingPage() {
-  const [{ plan, completedIds }, mine, session] = await Promise.all([
+  const [{ plan, completedIds }, mine, session, circuits] = await Promise.all([
     getMyTraining(),
     getMyWorkouts(),
     getSessionProfile(),
+    listCircuits(),
   ]);
 
   // Comments and swap suggestions on the plan and the client's own workouts.
@@ -60,6 +63,8 @@ export default async function TrainingPage() {
           />
         </div>
       )}
+
+      <TimedWorkouts circuits={circuits} />
 
       {/* The client's own lane, beside the coach's plan. */}
       <MyWorkouts

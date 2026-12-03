@@ -4,9 +4,24 @@ A running log of where the build is. Update it at the end of every work session,
 newest at the top. This is the fast answer to "where are we."
 
 ## Status
-Exercise library, Phase A on branch claude/jovial-murdock-7e646e,
-2026-12-02 (PR #30 open, not deployed, migrations 20261130000004 and
-20261130000005 not applied anywhere): exercise_library gains the clip
+Workout player, Phase B on branch library/player, 2026-12-02 (not
+pushed, not deployed, migration 20261203000001 not applied anywhere): a
+circuit plays live at /workout/[id] in the approved Grizzly layout, for
+staff and clients alike (RLS decides who reaches it). The clock runs off
+performance.now() through a pure timeline module, so a pause loses no
+time; Web Audio beeps, a screen wake lock, the next clip loaded ahead,
+skip, mute, and a no-equipment switch. Staff play and share circuits at
+/fitness/workouts; a client sees shared ones on Training, and finishing
+leaves a plain check-in. The Grizzly gets its nine moves in the video's
+order. Not yet run in a browser or on an iPad. The 36 Cooley clips are
+not imported yet: supabase/seed/cooley_library_import.csv holds the
+list with draft tags for Gabe to correct. Next: import the clips, apply
+the migration, try The Grizzly on an iPad, then Quick Workout
+(WW_Quick_Workout_Spec) and the outdoor intro and outro.
+
+Exercise library, Phase A merged (#30) and live, 2026-12-02 (migrations
+20261130000004 and 20261130000005 applied to production and verified):
+exercise_library gains the clip
 library tags (slug, areas, muscles, level, sides, substitution, clip and
 poster paths); it was extended, not replaced. The spec's workouts and
 workout_items are circuits and circuit_items, because workouts already
@@ -14,10 +29,8 @@ means a plan day. Clips live in the private movement-clips bucket and are
 read through one-hour signed links minted on the server. Add movement has
 a Clip library card, and /fitness/movements/import loads a CSV with its
 clips after a dry run. The Grizzly is seeded with its nine movements but
-no items: the round order is still needed from Remi. Not yet checked
-against a real database or on a phone. See
-specs/WW_Library_Builder_Content_Spec.md. Next: A3 browse, then the
-player (Phase B), each on Remi's go.
+no items until Phase B. The screens have not been tried in a browser
+yet. See specs/WW_Library_Builder_Content_Spec.md.
 
 Email messaging and pop-ups in Fitness, merged (#28) and live, 2026-12-02,
 in test mode (MESSAGING_TEST_ONLY_TO is set, nothing reaches the list):
