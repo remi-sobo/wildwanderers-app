@@ -1,0 +1,37 @@
+slug,name,areas,muscles,equipment,level,sides,substitution_slug,clip_filename
+full-knee-bend-squat,Full knee-bend squat,knees,quads|glutes,none,build,both,,G13_full-knee-bend-squat.mp4
+atg-split-squat,ATG split squat,knees,quads|glutes,none,challenge,left_right,,G15_atg-split-squat.mp4
+step-up-with-slow-step-down,Step-up with slow step-down,knees,quads|glutes,step,build,left_right,,G17_step-up-with-slow-step-down.mp4
+back-lunge,Reverse lunge,knees,quads|glutes,none,foundation,alternating,,G18_reverse-lunge.mp4
+lateral-lunge,Lateral lunge,knees,quads|glutes,none,build,alternating,,G19_lateral-lunge.mp4
+couch-stretch,Couch stretch,knees,quads,step,foundation,left_right,,G21_couch-stretch.mp4
+glute-bridge-and-hold,Glute bridge and hold,posterior_chain,glutes|hamstrings,none,foundation,both,,G22_glute-bridge-and-hold.mp4
+glute-bridge-march,Glute bridge march,posterior_chain,glutes|hamstrings,none,build,alternating,,G23_glute-bridge-march.mp4
+single-leg-glute-bridge,Single-leg glute bridge,posterior_chain,glutes|hamstrings,none,build,left_right,glute-bridge-and-hold,G24_single-leg-glute-bridge.mp4
+hip-hinge-into-romanian-deadlift,Hip hinge into Romanian deadlift,posterior_chain,hamstrings|glutes|back,dumbbell,build,both,,G25_hip-hinge-into-romanian-deadlift.mp4
+elephant-walks,Elephant walks,posterior_chain,hamstrings|calves,none,foundation,alternating,,G26_elephant-walks.mp4
+dead-bugs,"Dead bug, ISO hold, and extension",core,abs,none,build,alternating,,G29_dead-bug-iso-hold-and-extension.mp4
+forearm-plank,Forearm plank,core,abs|shoulders,none,foundation,both,,G30_forearm-plank.mp4
+bird-dog,Bird dog,core,abs|back|glutes,none,foundation,alternating,,G32_bird-dog.mp4
+bear-crawl,Bear crawl,full_body,shoulders|abs|quads,none,build,both,,G33_bear-crawl.mp4
+inchworm,Inchworm,full_body,hamstrings|shoulders|abs,none,foundation,both,,G34_inchworm.mp4
+t-rotation,T rotation,full_body,obliques|shoulders,none,build,alternating,,G35_t-rotation.mp4
+half-kneeling-floor-get-up,Half-kneeling floor get-up,full_body,quads|glutes|abs,none,build,alternating,,G36_half-kneeling-floor-get-up.mp4
+suitcase-carry,Suitcase carry,core,obliques|abs,kettlebell,build,left_right,,G37_suitcase-carry.mp4
+push-up-progression-incline,"Push-up progression, incline",upper_push,chest|shoulders|triceps,step,foundation,both,push-up-progression-floor,G38_push-up-progression-incline.mp4
+push-up-progression-floor,"Push-up progression, floor",upper_push,chest|shoulders|triceps,none,build,both,,G38_push-up-progression-floor.mp4
+shoulder-taps,Shoulder taps,upper_push|core,shoulders|abs,none,build,alternating,,G39_shoulder-taps.mp4
+dumbbell-overhead-press,Dumbbell overhead press,upper_push,shoulders|triceps,dumbbell,build,both,push-up-progression-floor,G40_dumbbell-overhead-press.mp4
+dumbbell-row,Dumbbell row,upper_pull,back|biceps,dumbbell,build,left_right,,G41_dumbbell-row.mp4
+band-pull-apart,Band pull-apart,upper_pull,back|shoulders,band,foundation,both,,G44_band-pull-apart.mp4
+farmer-carry,Farmer carry or loaded backpack walk,core|full_body,abs|back|shoulders,dumbbell,build,both,,G45_farmer-carry.mp4
+horse-stance-hold,Horse stance hold,knees,quads|glutes,none,build,both,,G47_horse-stance-hold.mp4
+single-leg-dumbbell-overhead-press,Single-leg dumbbell overhead press,upper_push,shoulders|triceps|abs,dumbbell,challenge,left_right,dumbbell-overhead-press,G48_single-leg-dumbbell-overhead-press.mp4
+kettlebell-swing,Kettlebell swing,posterior_chain,glutes|hamstrings,kettlebell,build,both,,S3_kettlebell-swing.mp4
+ab-bikes,Ab bikes,core,abs|obliques,none,build,alternating,,S5_ab-bikes.mp4
+kickouts,Kickouts,core,abs,none,build,both,,S6_kickouts.mp4
+bench-dip,Bench dip,upper_push,triceps|chest,step,build,both,push-up-progression-floor,S9_bench-dip.mp4
+squat-jump,Squat jump,full_body,quads|glutes|calves,none,challenge,both,full-knee-bend-squat,S11_squat-jump.mp4
+mountain-climbers,Mountain climbers,full_body|core,abs|shoulders,none,build,alternating,,S12_mountain-climbers.mp4
+burpee,Burpee,full_body,quads|chest|shoulders,none,challenge,both,mountain-climbers,S13_burpee.mp4
+dumbbell-thruster,Dumbbell thruster,full_body,quads|glutes|shoulders,dumbbell,challenge,both,full-knee-bend-squat,S14_dumbbell-thruster.mp4
