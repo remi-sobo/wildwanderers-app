@@ -23,8 +23,13 @@ export async function getPlayerMedia(orgId: string | null): Promise<PlayerMedia>
   try {
     const admin = createAdminClient();
     // Only sign what is really there, so the player never offers a dead file.
-    const { data } = await admin.storage.from(CLIP_BUCKET).list(orgId, { limit: 50, search: "_" });
-    const present = new Set((data ?? []).map((o) => o.name));
+    // Two narrow searches, so these files are found however many movement
+    // clips share the folder. Names are then matched exactly.
+    const [outdoorList, musicList] = await Promise.all([
+      admin.storage.from(CLIP_BUCKET).list(orgId, { limit: 20, search: "_outdoor-" }),
+      admin.storage.from(CLIP_BUCKET).list(orgId, { limit: 20, search: "_music-" }),
+    ]);
+    const present = new Set([...(outdoorList.data ?? []), ...(musicList.data ?? [])].map((o) => o.name));
     const intro = present.has(OUTDOOR_CLIPS.intro) ? outdoorClipPath(orgId, "intro") : null;
     const outro = present.has(OUTDOOR_CLIPS.outro) ? outdoorClipPath(orgId, "outro") : null;
     const tracks = MUSIC_TRACKS.map((name, i) => ({ slot: i + 1, path: present.has(name) ? musicPath(orgId, i + 1) : null }));

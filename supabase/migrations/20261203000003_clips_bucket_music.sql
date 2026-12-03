@@ -9,5 +9,6 @@
 -- storage policy are unchanged.
 -- ============================================================
 update storage.buckets
-set allowed_mime_types = array['video/mp4', 'image/jpeg', 'audio/mpeg']
-where id = 'movement-clips';
+set allowed_mime_types = allowed_mime_types || array['audio/mpeg']
+where id = 'movement-clips'
+  and not ('audio/mpeg' = any (coalesce(allowed_mime_types, '{}')));

@@ -135,6 +135,12 @@ export function WorkoutPlayer({
     setOutside(value);
   }, []);
 
+  // A play() the phone refused needs a tap. One that was merely interrupted
+  // (the X paused it mid-load) does not.
+  const tapIfBlocked = useCallback((e: unknown) => {
+    if ((e as { name?: string } | null)?.name === "NotAllowedError") setNeedsTap(true);
+  }, []);
+
   const playBookend = useCallback((url: string) => {
     const v = bookendRef.current;
     if (!v) return;
@@ -142,8 +148,8 @@ export function WorkoutPlayer({
     v.src = url;
     v.muted = false;
     v.currentTime = 0;
-    v.play().catch(() => setNeedsTap(true));
-  }, []);
+    v.play().catch(tapIfBlocked);
+  }, [tapIfBlocked]);
   const stopBookend = useCallback(() => {
     const v = bookendRef.current;
     if (!v) return;
@@ -164,6 +170,10 @@ export function WorkoutPlayer({
   const musicGainRef = useRef<GainNode | null>(null);
   const musicIndexRef = useRef(0);
   const musicLevelRef = useRef(MUSIC_LEVEL);
+  // Tracks that failed in a row. Once every track has failed (an expired
+  // link, a missing file) the music stops trying instead of looping.
+  const musicErrorsRef = useRef(0);
+  const musicBlockedRef = useRef(false);
 
   // Remember the last choice on this device.
   useEffect(() => {
@@ -192,7 +202,7 @@ export function WorkoutPlayer({
 
   const playMusic = useCallback(() => {
     const el = musicRef.current;
-    if (!el || !musicOnRef.current || music.length === 0) return;
+    if (!el || !musicOnRef.current || music.length === 0 || musicBlockedRef.current) return;
     if (!el.src) el.src = music[musicIndexRef.current % music.length];
     el.play().catch(() => {});
   }, [music]);
@@ -210,12 +220,24 @@ export function WorkoutPlayer({
       if (ctx && !musicGainRef.current) {
         try {
           const gain = ctx.createGain();
+          // Set before anything plays, so it never opens at full volume.
+          gain.gain.value = level;
           ctx.createMediaElementSource(el).connect(gain).connect(ctx.destination);
           musicGainRef.current = gain;
         } catch {
           // Already wired, or not supported: the element's own volume is used.
         }
       }
+      if (!musicGainRef.current) {
+        // No gain node. Some phones also ignore an element's own volume, and
+        // music at full volume over the beeps and the coach is worse than none.
+        el.volume = 0.5;
+        if (el.volume !== 0.5) {
+          musicBlockedRef.current = true;
+          return;
+        }
+      }
+      musicErrorsRef.current = 0;
       musicIndexRef.current = Math.floor(Math.random() * music.length);
       el.src = music[musicIndexRef.current];
       setMusicLevel(level, 0.05);
@@ -231,6 +253,18 @@ export function WorkoutPlayer({
     el.src = music[musicIndexRef.current];
     if (musicOnRef.current) el.play().catch(() => {});
   }, [music]);
+
+  const onMusicError = useCallback(() => {
+    musicErrorsRef.current += 1;
+    if (musicErrorsRef.current >= music.length) {
+      musicBlockedRef.current = true;
+      return;
+    }
+    nextTrack();
+  }, [music.length, nextTrack]);
+  const onMusicPlaying = useCallback(() => {
+    musicErrorsRef.current = 0;
+  }, []);
 
   // Let the music go quietly, then stop it.
   const fadeOutMusic = useCallback(
@@ -489,12 +523,21 @@ export function WorkoutPlayer({
   const router = useRouter();
   const [asking, setAsking] = useState(false);
   // What the X interrupted, so "Keep going" restarts only that.
-  const heldRef = useRef({ clock: false, bookend: false });
+  const heldRef = useRef({ clock: false, bookend: false, music: false });
+  const askingRef = useRef(false);
 
   const askToEnd = useCallback(() => {
+    // Already asking: a second press must not forget what was interrupted.
+    if (askingRef.current) return;
+    askingRef.current = true;
     const v = bookendRef.current;
+    const m = musicRef.current;
     const bookendPlaying = !!v && !!v.getAttribute("src") && !v.paused;
-    heldRef.current = { clock: runStartRef.current !== null, bookend: bookendPlaying };
+    heldRef.current = {
+      clock: runStartRef.current !== null,
+      bookend: bookendPlaying,
+      music: !!m && !m.paused && musicLevelRef.current > 0,
+    };
     if (heldRef.current.clock) pause();
     if (bookendPlaying) v!.pause();
     pauseMusic();
@@ -502,15 +545,17 @@ export function WorkoutPlayer({
   }, [pause, pauseMusic]);
 
   const keepGoing = useCallback(() => {
+    if (!askingRef.current) return;
+    askingRef.current = false;
     setAsking(false);
     const held = heldRef.current;
-    heldRef.current = { clock: false, bookend: false };
+    heldRef.current = { clock: false, bookend: false, music: false };
+    // resume() restarts the music itself; otherwise restart it only if it was
+    // playing, and never a track that has already faded to silence.
     if (held.clock) resume();
-    if (held.bookend) {
-      bookendRef.current?.play().catch(() => setNeedsTap(true));
-      playMusic();
-    }
-  }, [resume, playMusic]);
+    else if (held.music && musicLevelRef.current > 0) playMusic();
+    if (held.bookend) bookendRef.current?.play().catch(tapIfBlocked);
+  }, [resume, playMusic, tapIfBlocked]);
 
   const endWorkout = useCallback(() => {
     pauseMusic();
@@ -520,19 +565,29 @@ export function WorkoutPlayer({
   }, [pauseMusic, stopBookend, releaseScreen, router, backHref]);
 
   useEffect(() => {
-    if (phase !== "running") return;
+    if (phase !== "running" && phase !== "opening" && phase !== "closing") return;
     const onKey = (e: KeyboardEvent) => {
+      // While the dialog is up the workout takes no keys; Escape answers it.
+      if (askingRef.current) {
+        if (e.key === "Escape") keepGoing();
+        return;
+      }
+      if (e.key === "Escape") {
+        askToEnd();
+        return;
+      }
+      // The rest are for the workout itself, not the welcome or send-off.
+      if (phase !== "running") return;
       if (e.key === " ") {
         e.preventDefault();
         if (paused) resume();
         else pause();
       } else if (e.key === "ArrowRight") skip(1);
       else if (e.key === "ArrowLeft") skip(-1);
-      else if (e.key === "Escape") askToEnd();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [phase, paused, pause, resume, skip, askToEnd]);
+  }, [phase, paused, pause, resume, skip, askToEnd, keepGoing]);
 
   const state = clockAt(timeline, elapsed);
 
@@ -604,13 +659,14 @@ export function WorkoutPlayer({
     ) : null}
     {hasMusic ? (
       // eslint-disable-next-line jsx-a11y/media-has-caption
-      <audio ref={musicRef} crossOrigin="anonymous" preload="auto" onEnded={nextTrack} onError={nextTrack} className="hidden" />
+      <audio ref={musicRef} crossOrigin="anonymous" preload="auto" onEnded={nextTrack} onError={onMusicError} onPlaying={onMusicPlaying} className="hidden" />
     ) : null}
     <div
       className={
         bookendOn ? "fixed inset-0 z-[80] flex items-center justify-center bg-forest-deep" : "pointer-events-none fixed h-px w-px opacity-0"
       }
       aria-hidden={!bookendOn}
+      inert={asking}
     >
       <video
         ref={bookendRef}
@@ -627,7 +683,8 @@ export function WorkoutPlayer({
               type="button"
               onClick={() => {
                 setNeedsTap(false);
-                bookendRef.current?.play().catch(() => setNeedsTap(true));
+                bookendRef.current?.play().catch(tapIfBlocked);
+                if (musicLevelRef.current > 0) playMusic();
               }}
               className="inline-flex min-h-[52px] items-center gap-2 rounded-full bg-amber px-8 text-[16px] font-semibold text-[#23170c] transition-colors hover:bg-amber-deep"
             >
@@ -840,7 +897,11 @@ export function WorkoutPlayer({
   return (
     <>
     {bookend}
-    <div className="fixed inset-0 z-[70] select-none overflow-hidden bg-[#efe6d6] text-ink" style={STAGE}>
+    <div
+      className="fixed inset-0 z-[70] select-none overflow-hidden bg-[#efe6d6] text-ink"
+      style={STAGE}
+      inert={asking}
+    >
       {/* The clip: the move being done, or the one coming up. */}
       {clip?.clipUrl ? (
         <video
@@ -968,8 +1029,8 @@ export function WorkoutPlayer({
             top: `max(${u(48)}, env(safe-area-inset-top))`,
             borderRadius: u(22),
             padding: `${u(26)} ${u(44)} ${u(30)}`,
-            minWidth: u(420),
-            maxWidth: "58vw",
+            minWidth: `min(${u(420)}, calc(100vw - ${u(348)} - 76px))`,
+            maxWidth: `min(58vw, calc(100vw - ${u(348)} - 76px))`,
           }}
         >
           <p className="font-[family-name:var(--font-display)] font-semibold leading-none text-amber" style={{ fontSize: u(76) }}>
