@@ -262,3 +262,19 @@ do $$ begin
             and (coalesce(qual, '') || coalesce(with_check, '')) like '%movement-clips%') = 0,
          '8: no storage policy opens the bucket to a browser role';
 end $$;
+
+-- ── 9. The Grizzly's moves, in the published order ────────────
+-- (migration 20261203000001_grizzly_items)
+do $$
+declare ww uuid := (select id from organizations where slug = 'wild-wanderers-fitness');
+begin
+  assert (select string_agg(e.slug, ',' order by i.round, i.position)
+          from circuit_items i
+          join circuits c on c.id = i.circuit_id
+          join exercise_library e on e.id = i.movement_id
+          where c.org_id = ww and c.slug = 'the-grizzly')
+       = 'inchworm,glute-bridge-march,shoulder-taps,back-lunge,dead-bugs,kickouts,t-rotation,squat-jump,ab-bikes',
+         '9: nine moves, three per round, in the video''s order';
+  assert (select count(*) from circuit_items i join circuits c on c.id = i.circuit_id
+          where c.org_id = ww and c.slug = 'the-grizzly') = 9, '9: exactly nine items in The Grizzly';
+end $$;

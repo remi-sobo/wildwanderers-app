@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Dumbbell, Mail, Settings2, Tent } from "lucide-react";
+import { Dumbbell, Mail, Settings2, Tent, Timer } from "lucide-react";
 import { getSessionProfile } from "@/lib/auth/get-profile";
 import { getClients, clientName } from "@/lib/data/clients";
 import { getClientWellness } from "@/lib/data/coach-fitness";
@@ -70,6 +70,13 @@ export default async function FitnessPage({
           >
             <Dumbbell size={15} aria-hidden="true" />
             Movements
+          </Link>
+          <Link
+            href="/fitness/workouts"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[color:var(--border-strong)] px-4 py-2 text-[13px] font-semibold text-forest transition-colors hover:bg-inset max-md:min-h-[44px]"
+          >
+            <Timer size={15} aria-hidden="true" />
+            Timed workouts
           </Link>
           <Link
             href="/fitness/assessments"
