@@ -4,6 +4,19 @@ A running log of where the build is. Update it at the end of every work session,
 newest at the top. This is the fast answer to "where are we."
 
 ## Status
+Player above the shell and eight music tracks, on branch
+library/player-above-shell, 2026-12-02: the overlay port and music merged
+as #33 with migration 20261203000003 applied to production (the clips
+bucket takes MP3). Remi's first look showed the player's left side hidden:
+its full-screen layers sat inside the shell's content column, a stacking
+layer under the side rail and the phone's bottom bar. The player now
+renders at the top of the page through a portal, with the org's colour
+overrides passed back in. Music goes from three slots to eight, since
+library songs run about three minutes. Gabe asked for lighter chill hop
+and soft house (Dec 2); eight Epidemic Sound tracks are in
+Videos/_app_media/music_chill. Artlist gave watermarked files only (no
+subscription), so none are used. Still not tried on a device.
+
 Player: overlay port, music and the X, on branch library/player-music,
 2026-12-02 (not pushed, not deployed, migration 20261203000003 not
 applied anywhere): the running screen is rebuilt element for element from
