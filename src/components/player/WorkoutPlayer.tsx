@@ -45,6 +45,13 @@ const TONES: Record<CueKind, { hz: number; ms: number }[]> = {
 
 // "opening" and "closing" are the org's own intro and outro to camera, played
 // with sound around an outdoor workout. The clock never runs during them.
+// The overlay is drawn in units of a 1920th of the screen (see the running
+// view). The floor keeps it readable on a phone held upright.
+const STAGE = { "--u": "max(min(100vw / 1920, 100vh / 1080), 0.34px)" } as React.CSSProperties;
+const u = (n: number) => `calc(${n} * var(--u))`;
+// The ring's circumference in the overlay's own 256 unit drawing.
+const RING = 2 * Math.PI * 116;
+
 type Phase = "intro" | "opening" | "running" | "closing" | "done";
 
 export type OutdoorClips = { introUrl: string | null; outroUrl: string | null };
@@ -553,7 +560,8 @@ export function WorkoutPlayer({
   const working = seg.kind === "work";
   const roundNumber = timeline.rounds.indexOf(seg.round) + 1;
   const ringFraction = seg.durationMs > 0 ? state.leftMs / seg.durationMs : 0;
-  const CIRC = 2 * Math.PI * 42;
+  // How far through the current work interval, for the block that fills.
+  const blockFraction = working && seg.durationMs > 0 ? Math.min(1, state.intoMs / seg.durationMs) : 0;
 
   // The clip after the one on screen, loaded ahead of time.
   let nextClip: PlayableClip | null = null;
@@ -580,7 +588,7 @@ export function WorkoutPlayer({
   return (
     <>
     {bookend}
-    <div className="fixed inset-0 z-[70] select-none overflow-hidden bg-[#efe6d6] text-ink">
+    <div className="fixed inset-0 z-[70] select-none overflow-hidden bg-[#efe6d6] text-ink" style={STAGE}>
       {/* The clip: the move being done, or the one coming up. */}
       {clip?.clipUrl ? (
         <video
@@ -618,81 +626,132 @@ export function WorkoutPlayer({
         />
       ) : null}
 
+      {/* Everything below is the approved Grizzly overlay
+          (Videos/_app_media/grizzly-overlay.html), ported element for element.
+          That file is drawn on a 1920 by 1080 frame; here one unit (--u) is a
+          1920th of the screen, so the layout keeps its proportions on any
+          screen and never shrinks below a readable size on a phone. */}
+
+      {/* Rest and get ready: a light veil over the next move's clip. */}
+      {seg.kind === "rest" || seg.kind === "ready" ? <div className="absolute inset-0 bg-bone/[0.18]" /> : null}
+
       {/* Round rest: the forest panel over the next round's first move. */}
       {seg.kind === "round_rest" ? (
-        <div className="absolute inset-0 flex flex-col items-center justify-center bg-forest-deep/92 px-6 text-center text-bone">
-          <p className="font-[family-name:var(--font-display)] text-[clamp(34px,6.5vw,76px)] leading-[1.05]">
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-forest-deep/90 px-6 text-center">
+          <p className="font-[family-name:var(--font-display)] font-semibold leading-[1.05] text-bone" style={{ fontSize: u(120) }}>
             Round {roundNumber} complete
           </p>
-          <p className="mt-2 font-[family-name:var(--font-display)] text-[clamp(17px,2.6vw,30px)] italic text-amber">
+          <p className="font-[family-name:var(--font-display)] italic text-amber" style={{ fontSize: u(56), marginTop: u(26) }}>
             Breathe. Grab some water.
           </p>
           {nextRoundNames.length > 0 ? (
-            <p className="mt-5 text-[clamp(10.5px,1.4vw,15px)] font-semibold uppercase tracking-[0.16em]">
+            <p className="font-bold uppercase tracking-[0.14em] text-bone/85" style={{ fontSize: u(30), marginTop: u(64) }}>
               Round {roundNumber + 1}
-              <span className="mx-2 text-bone/60">·</span>
-              <span className="text-amber">{nextRoundNames.join(" · ")}</span>
+              <span className="mx-[0.6em]">·</span>
+              <b className="font-extrabold text-amber">{nextRoundNames.join("  ·  ")}</b>
             </p>
           ) : null}
         </div>
       ) : null}
 
-      {/* Timer block, top left. Forest when working, amber when resting. */}
+      {/* Timer block, top left. Forest when working, amber otherwise. */}
       <div
-        className="absolute left-[2.5vw] top-[max(2.5vw,env(safe-area-inset-top))] w-[clamp(92px,15.5vw,170px)] overflow-hidden rounded-[10px] shadow-[0_10px_30px_rgba(30,51,31,.28)]"
+        className="absolute z-[5]"
+        style={{ left: u(48), top: `max(${u(48)}, env(safe-area-inset-top))`, width: u(300) }}
         role="timer"
         aria-label={`${LABEL[seg.kind]}, ${state.secondsShown} seconds`}
       >
-        <div className={`relative aspect-square ${working ? "bg-forest-deep" : "bg-amber"}`}>
-          <svg viewBox="0 0 100 100" className="absolute inset-[9%] h-[82%] w-[82%] -rotate-90">
-            <circle cx="50" cy="50" r="42" fill="none" strokeWidth="5" className={working ? "stroke-bone/15" : "stroke-forest-deep/20"} />
+        <div
+          className={`relative flex items-center justify-center ${working ? "bg-forest-deep" : "bg-amber"}`}
+          style={{ width: u(300), height: u(300), borderRadius: `${u(22)} ${u(22)} 0 0` }}
+        >
+          <svg viewBox="0 0 256 256" className="absolute" style={{ inset: u(22) }}>
+            <circle cx="128" cy="128" r="116" fill="none" strokeWidth="14" stroke={working ? "rgba(246,241,231,.18)" : "rgba(30,51,31,.18)"} />
             <circle
-              cx="50"
-              cy="50"
-              r="42"
+              cx="128"
+              cy="128"
+              r="116"
               fill="none"
-              strokeWidth="5"
+              strokeWidth="14"
               strokeLinecap="round"
-              strokeDasharray={CIRC}
-              strokeDashoffset={CIRC * (1 - ringFraction)}
-              className={working ? "stroke-amber" : "stroke-forest-deep"}
+              transform="rotate(-90 128 128)"
+              strokeDasharray={RING}
+              strokeDashoffset={RING * (1 - ringFraction)}
+              stroke={working ? "#D98A3A" : "#1E331F"}
             />
           </svg>
           <span
-            className={`absolute inset-0 flex items-center justify-center font-[family-name:var(--font-display)] text-[clamp(38px,6.6vw,74px)] leading-none tabular-nums ${
+            className={`relative font-[family-name:var(--font-display)] font-semibold leading-none tabular-nums lining-nums ${
               working ? "text-bone" : "text-forest-deep"
             }`}
+            style={{ fontSize: u(150), marginTop: u(-8) }}
           >
             {state.secondsShown}
           </span>
         </div>
-        <div className="bg-bone px-1 py-[0.5em] text-center text-[clamp(10px,1.45vw,16px)]">
-          <p className="font-bold uppercase tracking-[0.14em] text-forest-deep">{LABEL[seg.kind]}</p>
+        <div
+          className="whitespace-nowrap bg-bone text-center font-extrabold uppercase tracking-[0.14em] text-forest-deep"
+          style={
+            LABEL[seg.kind].length > 6
+              ? { fontSize: u(32), padding: `${u(20)} 0 ${u(14)}` }
+              : { fontSize: u(42), padding: `${u(14)} 0 ${u(10)}` }
+          }
+        >
+          {LABEL[seg.kind]}
         </div>
-        <div className="border-t border-forest-deep/10 bg-bone px-1 py-[0.45em] text-center text-[clamp(7.5px,0.95vw,11px)] font-semibold uppercase tracking-[0.14em] text-bark">
+        <div
+          className="whitespace-nowrap border-t-2 border-forest-deep/[0.12] bg-bone text-center font-bold uppercase tracking-[0.12em] text-bark"
+          style={{ fontSize: u(24), padding: `${u(12)} 0 ${u(16)}`, borderRadius: `0 0 ${u(22)} ${u(22)}` }}
+        >
           {seg.kind === "round_rest" ? `Round ${roundNumber} complete` : `Round ${roundNumber} · Set ${seg.set}`}
         </div>
       </div>
 
-      {/* Work: the move, top right. */}
+      {/* Work: the move's number and name, top right. */}
       {working && clip ? (
-        <div className="absolute right-[2.5vw] top-[max(2.5vw,env(safe-area-inset-top))] max-w-[46vw] rounded-[8px] bg-bone/95 px-[1.4em] py-[0.6em] text-right text-[clamp(13px,2vw,24px)] shadow-[0_8px_24px_rgba(30,51,31,.18)]">
-          <p className="font-[family-name:var(--font-display)] text-[1.25em] leading-none text-amber">{slot?.number}</p>
-          <p className="mt-[0.2em] font-bold uppercase leading-tight tracking-[0.06em] text-forest-deep">{clip.name}</p>
+        <div
+          className="absolute bg-bone/[0.94] text-right"
+          style={{
+            right: u(48),
+            top: `max(${u(48)}, env(safe-area-inset-top))`,
+            borderRadius: u(22),
+            padding: `${u(26)} ${u(44)} ${u(30)}`,
+            minWidth: u(420),
+            maxWidth: "58vw",
+          }}
+        >
+          <p className="font-[family-name:var(--font-display)] font-semibold leading-none text-amber" style={{ fontSize: u(76) }}>
+            {slot?.number}
+          </p>
+          <p className="font-extrabold uppercase leading-tight tracking-[0.03em] text-forest-deep" style={{ fontSize: u(50), marginTop: u(8) }}>
+            {clip.name}
+          </p>
         </div>
       ) : null}
 
       {/* Rest and get ready: up next, with the move named low on the screen. */}
       {(seg.kind === "rest" || seg.kind === "ready") && clip ? (
         <>
-          <div className="absolute left-1/2 top-[max(3vw,env(safe-area-inset-top))] -translate-x-1/2 rounded-[8px] bg-forest-deep px-[1.3em] py-[0.45em] text-[clamp(13px,2.1vw,26px)] font-bold uppercase tracking-[0.16em] text-bone">
+          <div
+            className="absolute left-1/2 -translate-x-1/2 whitespace-nowrap bg-forest-deep font-extrabold uppercase tracking-[0.16em] text-bone"
+            style={{ top: `max(${u(70)}, env(safe-area-inset-top))`, fontSize: u(56), padding: `${u(22)} ${u(80)} ${u(18)}`, borderRadius: u(18) }}
+          >
             Up next
           </div>
-          <div className="absolute bottom-[clamp(86px,15vh,150px)] left-1/2 flex max-w-[86vw] -translate-x-1/2 items-stretch overflow-hidden rounded-[8px] text-[clamp(14px,2.2vw,26px)] shadow-[0_8px_24px_rgba(30,51,31,.2)]">
-            <span className="flex items-center bg-forest-deep px-[0.7em] font-[family-name:var(--font-display)] text-[1.2em] text-amber">
+          <div
+            className="absolute left-1/2 flex max-w-[92vw] -translate-x-1/2 items-stretch overflow-hidden shadow-[0_8px_30px_rgba(0,0,0,.18)]"
+            style={{ bottom: `max(${u(150)}, 112px)`, borderRadius: u(18) }}
+          >
+            <span
+              className="flex items-center bg-forest-deep font-[family-name:var(--font-display)] font-semibold text-amber"
+              style={{ fontSize: u(76), padding: `${u(12)} ${u(40)}` }}
+            >
               {slot?.number}
             </span>
-            <span className="bg-bone/95 px-[0.9em] py-[0.45em] font-bold uppercase tracking-[0.06em] text-forest-deep">
+            <span
+              className="flex items-center bg-bone font-extrabold uppercase tracking-[0.04em] text-forest-deep"
+              style={{ fontSize: u(50), padding: `0 ${u(56)}` }}
+            >
               {clip.name}
             </span>
           </div>
@@ -700,14 +759,27 @@ export function WorkoutPlayer({
       ) : null}
 
       {switching ? (
-        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-[10px] bg-amber px-[1.2em] py-[0.5em] text-[clamp(18px,3.4vw,40px)] font-bold uppercase tracking-[0.12em] text-forest-deep shadow-[0_10px_30px_rgba(30,51,31,.3)]">
+        <div
+          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap bg-amber font-extrabold uppercase tracking-[0.12em] text-forest-deep shadow-[0_10px_30px_rgba(30,51,31,.3)]"
+          style={{ fontSize: u(64), padding: `${u(20)} ${u(56)}`, borderRadius: u(18) }}
+        >
           Switch sides
         </div>
       ) : null}
 
+      {/* The brand mark, bottom right above the bar. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/brand/mark-forest.png"
+        alt=""
+        aria-hidden="true"
+        className="absolute z-[5] opacity-85 max-sm:hidden"
+        style={{ right: u(56), bottom: u(124), width: u(96) }}
+      />
+
       {/* Paused. */}
       {paused ? (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-5 bg-forest-deep/88 px-6 text-center text-bone">
+        <div className="absolute inset-0 z-[6] flex flex-col items-center justify-center gap-5 bg-forest-deep/88 px-6 text-center text-bone">
           <p className="font-[family-name:var(--font-display)] text-[clamp(30px,5vw,56px)] leading-none">Paused</p>
           <p className="text-[14px] text-bone/75">{formatClock(state.totalLeftMs)} left. Pick up where you stopped.</p>
           <div className="flex flex-wrap items-center justify-center gap-5">
@@ -726,67 +798,96 @@ export function WorkoutPlayer({
         </div>
       ) : null}
 
-      {/* Controls and the progress bar, along the bottom. */}
-      <div className="absolute inset-x-[2.5vw] bottom-[max(2vw,env(safe-area-inset-bottom))] flex flex-col gap-2">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <button type="button" onClick={pause} aria-label="Pause, with the choice to end" className={ctl}>
-              <X size={18} aria-hidden="true" />
-            </button>
-            <button type="button" onClick={toggleMute} aria-label={muted ? "Turn beeps on" : "Turn beeps off"} aria-pressed={muted} className={ctl}>
-              {muted ? <VolumeX size={18} aria-hidden="true" /> : <Volume2 size={18} aria-hidden="true" />}
-            </button>
-            {hasSubstitutions ? (
-              <button
-                type="button"
-                onClick={() => setUseSub((v) => !v)}
-                aria-label="Use the no-equipment versions"
-                aria-pressed={useSub}
-                className={`${ctl} ${useSub ? "!bg-amber !text-forest-deep" : ""}`}
-              >
-                <Repeat2 size={18} aria-hidden="true" />
-              </button>
-            ) : null}
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="rounded-full bg-forest-deep/80 px-3 py-2 text-[12.5px] font-semibold tabular-nums text-bone backdrop-blur">
-              {formatClock(state.totalLeftMs)} left
-            </span>
-            <button type="button" onClick={() => skip(-1)} aria-label="Back one interval" className={ctl}>
-              <SkipBack size={18} aria-hidden="true" />
-            </button>
-            <button type="button" onClick={paused ? resume : pause} aria-label={paused ? "Resume" : "Pause"} className={ctl}>
-              {paused ? <Play size={18} aria-hidden="true" /> : <Pause size={18} aria-hidden="true" />}
-            </button>
-            <button type="button" onClick={() => skip(1)} aria-label="Forward one interval" className={ctl}>
-              <SkipForward size={18} aria-hidden="true" />
-            </button>
-          </div>
+      {/* Controls, in a row just above the bar. They are the one thing here
+          that is not in the video: it had no buttons. */}
+      <div
+        className="absolute z-[7] flex items-center justify-between gap-2"
+        style={{ left: u(48), right: u(48), bottom: `calc(max(${u(44)}, env(safe-area-inset-bottom)) + ${u(60)} + 8px)` }}
+      >
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={pause} aria-label="Pause, with the choice to end" className={ctl}>
+            <X size={18} aria-hidden="true" />
+          </button>
+          <button type="button" onClick={() => skip(-1)} aria-label="Back one interval" className={ctl}>
+            <SkipBack size={18} aria-hidden="true" />
+          </button>
+          <button type="button" onClick={paused ? resume : pause} aria-label={paused ? "Resume" : "Pause"} className={ctl}>
+            {paused ? <Play size={18} aria-hidden="true" /> : <Pause size={18} aria-hidden="true" />}
+          </button>
+          <button type="button" onClick={() => skip(1)} aria-label="Forward one interval" className={ctl}>
+            <SkipForward size={18} aria-hidden="true" />
+          </button>
+          <span className="rounded-full bg-forest-deep/80 px-3 py-2 text-[12.5px] font-semibold tabular-nums text-bone backdrop-blur">
+            {formatClock(state.totalLeftMs)} left
+          </span>
         </div>
+        <div className="flex items-center gap-2 sm:mr-[calc(110*var(--u))]">
+          <button type="button" onClick={toggleMute} aria-label={muted ? "Turn beeps on" : "Turn beeps off"} aria-pressed={muted} className={ctl}>
+            {muted ? <VolumeX size={18} aria-hidden="true" /> : <Volume2 size={18} aria-hidden="true" />}
+          </button>
+          {hasSubstitutions ? (
+            <button
+              type="button"
+              onClick={() => setUseSub((v) => !v)}
+              aria-label="Use the no-equipment versions"
+              aria-pressed={useSub}
+              className={`${ctl} ${useSub ? "!bg-amber !text-forest-deep" : ""}`}
+            >
+              <Repeat2 size={18} aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
+      </div>
 
-        <div
-          className="flex items-center gap-[3px] rounded-[7px] bg-bone/92 p-[5px] shadow-[0_6px_18px_rgba(30,51,31,.16)]"
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={timeline.workBlocks}
-          aria-valuenow={seg.block}
-          aria-label="Intervals done"
-        >
-          {Array.from({ length: timeline.workBlocks }, (_, i) => (
+      {/* The bar: one block per work interval, the current one filling as it
+          runs, a leaf marker where each new round begins. */}
+      <div
+        className="absolute z-[5] flex items-center bg-bone/[0.92]"
+        style={{
+          left: u(48),
+          right: u(48),
+          bottom: `max(${u(44)}, env(safe-area-inset-bottom))`,
+          height: u(60),
+          borderRadius: u(14),
+          gap: u(6),
+          padding: `0 ${u(14)}`,
+        }}
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={timeline.workBlocks}
+        aria-valuenow={seg.block}
+        aria-label="Intervals done"
+      >
+        {Array.from({ length: timeline.workBlocks }, (_, i) => {
+          const done = i < seg.block;
+          const now = i === seg.block && working;
+          return (
             <span key={i} className="contents">
               {timeline.roundStarts.includes(i) ? (
-                <span className="flex h-[clamp(10px,1.6vw,16px)] w-[clamp(12px,1.8vw,18px)] shrink-0 items-center justify-center rounded-[3px] border border-forest-deep/25 bg-bone">
-                  <Leaf className="h-[70%] w-[70%] text-amber" aria-hidden="true" />
+                <span
+                  className={`flex shrink-0 items-center justify-center border-2 border-forest-deep ${seg.block >= i ? "bg-forest-deep" : ""}`}
+                  style={{ width: u(54), height: u(40), borderRadius: u(8) }}
+                >
+                  <svg viewBox="0 0 24 24" style={{ width: u(24), height: u(24) }} aria-hidden="true">
+                    <path d="M12 3c-3 4-6 7-6 11a6 6 0 0012 0c0-4-3-7-6-11z" fill="#D98A3A" />
+                  </svg>
                 </span>
               ) : null}
               <span
-                className={`h-[clamp(8px,1.3vw,13px)] min-w-0 flex-1 rounded-[2px] ${
-                  i < seg.block ? "bg-forest-deep" : i === seg.block && working ? "bg-amber" : "bg-sand"
-                }`}
+                className="min-w-0 flex-1"
+                style={{
+                  height: u(34),
+                  borderRadius: u(5),
+                  background: done
+                    ? "#1E331F"
+                    : now
+                      ? `linear-gradient(90deg, #D98A3A ${(blockFraction * 100).toFixed(1)}%, rgba(30,51,31,.14) ${(blockFraction * 100).toFixed(1)}%)`
+                      : "rgba(30,51,31,.14)",
+                }}
               />
             </span>
-          ))}
-        </div>
+          );
+        })}
       </div>
     </div>
     </>
