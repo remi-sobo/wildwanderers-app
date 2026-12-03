@@ -32,7 +32,7 @@ import {
 // private bucket is reached only through the org-bound paths minted here.
 
 const EXISTING_COLUMNS =
-  "id, title, slug, areas, muscles, equipment, level, sides, substitution_id, clip_path, poster_path";
+  "id, title, slug, areas, muscles, equipment, level, sides, substitution_id, clip_path, poster_path, impact, posture";
 
 const MAX_CSV_CHARS = 500_000;
 
@@ -239,6 +239,8 @@ export async function runMovementImport(
     if (p.action === "create" || p.row.muscles.length > 0) fields.muscles = p.row.muscles;
     if (p.action === "create" || p.row.level !== null) fields.level = p.row.level;
     if (p.action === "create" || p.row.sides !== null) fields.sides = p.row.sides;
+    if (p.row.impact !== null) fields.impact = p.row.impact;
+    if (p.row.posture !== null) fields.posture = p.row.posture;
     if (p.hasClipFile) {
       fields.clip_path = clipPathFor(ctx.orgId, p.slug);
       const secs = clipSeconds && typeof clipSeconds === "object" ? clipSeconds[p.slug] : undefined;

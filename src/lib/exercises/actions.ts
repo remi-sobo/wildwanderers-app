@@ -9,6 +9,8 @@ import type { ExerciseKind } from "@/lib/data/plans";
 import {
   AREAS,
   CLIP_BUCKET,
+  IMPACTS,
+  POSTURES,
   LEVELS,
   MAX_CLIP_BYTES,
   MAX_POSTER_BYTES,
@@ -55,6 +57,8 @@ export type MovementForm = {
   clipPath: string;
   posterPath: string;
   clipSeconds: number | null;
+  impact: string;
+  posture: string;
 };
 
 type ParsedMovement = {
@@ -77,6 +81,8 @@ type ParsedMovement = {
   clip_path: string | null;
   poster_path: string | null;
   clip_seconds: number | null;
+  impact: string | null;
+  posture: string | null;
 };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -152,6 +158,10 @@ function parseMovement(
       return "That poster did not upload properly. Upload it again.";
     }
   }
+  const impact = slug ? orNull(form.impact) : null;
+  const posture = slug ? orNull(form.posture) : null;
+  if (impact && !(IMPACTS as readonly string[]).includes(impact)) return "Pick the impact from the list.";
+  if (posture && !(POSTURES as readonly string[]).includes(posture)) return "Pick standing or floor from the list.";
   const muscles = slug
     ? [...new Set(clean(form.muscles).toLowerCase().split(/[|;,]/).map((m) => m.trim()).filter(Boolean))]
     : [];
@@ -181,6 +191,8 @@ function parseMovement(
     clip_path: slug ? clipPath : null,
     poster_path: slug ? posterPath : null,
     clip_seconds,
+    impact,
+    posture,
   };
 }
 
