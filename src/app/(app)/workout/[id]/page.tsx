@@ -10,8 +10,15 @@ export const dynamic = "force-dynamic";
 // here on purpose: the circuit is read through the viewer's own RLS-scoped
 // client, so a client only ever reaches a published circuit or one made for
 // them, and anyone else gets a 404.
-export default async function WorkoutPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function WorkoutPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ outside?: string }>;
+}) {
   const { id } = await params;
+  const { outside } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
 
   const { profile } = await requireUser();
@@ -26,6 +33,7 @@ export default async function WorkoutPage({ params }: { params: Promise<{ id: st
       backHref={isClient ? "/training" : "/fitness/workouts"}
       canLog={isClient}
       outdoor={outdoor}
+      startOutside={outside === "1"}
     />
   );
 }

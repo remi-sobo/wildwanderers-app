@@ -10,6 +10,7 @@ import { auditLog } from "@/lib/audit/log";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { CLIP_BUCKET, MAX_CLIP_BYTES, outdoorClipPath, type OutdoorClipKind } from "@/lib/exercises/library";
 import { buildTimeline, wholeMinutes, type CircuitFormat } from "@/lib/circuits/timeline";
+import { FOCUS_LABEL, readParams } from "@/lib/quick/rules";
 
 export type CircuitResult = { ok: boolean; error: string | null };
 
@@ -89,11 +90,11 @@ export async function logCircuitCompletion(circuitId: string): Promise<Completio
   const supabase = await createClient();
   const { data: circuit } = await supabase
     .from("circuits")
-    .select("id, name, format")
+    .select("id, name, format, source, params")
     .eq("id", circuitId)
     .maybeSingle();
   if (!circuit) return { logged: false };
-  const c = circuit as { id: string; name: string; format: CircuitFormat };
+  const c = circuit as { id: string; name: string; format: CircuitFormat; source: string; params: unknown };
 
   // The same moves the player ran: only the ones this client can read.
   const playable = await getPlayableCircuit(c.id);
@@ -103,7 +104,17 @@ export async function logCircuitCompletion(circuitId: string): Promise<Completio
   );
   if (timeline.workBlocks === 0) return { logged: false };
 
-  const body = `Completed ${c.name}, ${wholeMinutes(timeline.totalMs)} min.`;
+  // A quick workout reads as the choices the client made; any other circuit
+  // by its name and length. Training data only, nothing about the body.
+  const quick = c.source === "quick" ? readParams(c.params) : null;
+  const body = quick
+    ? `Quick workout, ${FOCUS_LABEL[quick.focus]}, ${quick.minutes} min, done.`
+    : `Completed ${c.name}, ${wholeMinutes(timeline.totalMs)} min.`;
+  if (c.source === "quick") {
+    // Stamp it for the coach's feed. RLS lets a client update only their own
+    // quick workout; a failure here never blocks the check-in.
+    await supabase.from("circuits").update({ completed_at: new Date().toISOString() }).eq("id", c.id);
+  }
   // One finish, one line: the same workout cannot be logged again for ten
   // minutes, however many times this is called.
   const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();

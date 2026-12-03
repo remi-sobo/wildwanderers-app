@@ -62,6 +62,7 @@ export function WorkoutPlayer({
   backHref,
   canLog,
   outdoor,
+  startOutside = false,
 }: {
   circuit: PlayableCircuit;
   backHref: string;
@@ -69,6 +70,8 @@ export function WorkoutPlayer({
   canLog: boolean;
   // The org's outdoor intro and outro, when it has uploaded them.
   outdoor?: OutdoorClips;
+  // True when the workout was built for outside, which turns the switch on.
+  startOutside?: boolean;
 }) {
   const [useSub, setUseSub] = useState(false);
   const timeline = useMemo(
@@ -109,13 +112,15 @@ export function WorkoutPlayer({
   useEffect(() => {
     if (!hasOutdoorClips) return;
     try {
-      const saved = window.localStorage.getItem(OUTSIDE_KEY) === "1";
+      const saved = startOutside || window.localStorage.getItem(OUTSIDE_KEY) === "1";
       outsideRef.current = saved;
       setOutside(saved);
     } catch {
-      // Private mode: the switch just starts off.
+      // Private mode: nothing remembered, so only a workout built for outside turns it on.
+      outsideRef.current = startOutside;
+      setOutside(startOutside);
     }
-  }, [hasOutdoorClips]);
+  }, [hasOutdoorClips, startOutside]);
   const chooseOutside = useCallback((value: boolean) => {
     outsideRef.current = value;
     setOutside(value);

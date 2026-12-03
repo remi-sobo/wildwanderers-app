@@ -21,13 +21,26 @@ export type CircuitSummary = {
   roundCount: number;
 };
 
-export async function listCircuits(): Promise<CircuitSummary[]> {
+// A quick workout shows in a list only when its maker chose to keep it.
+function keptOrNotQuick(row: { source: string; params?: unknown }): boolean {
+  if (row.source !== "quick") return true;
+  const p = row.params as { saved?: unknown } | null;
+  return !!p && typeof p === "object" && p.saved === true;
+}
+
+// `includeQuick` false leaves out every client-built quick workout (the staff
+// list, where they belong in the feed instead). True keeps the ones their
+// maker chose to save (a client's own Training page).
+export async function listCircuits(opts: { includeQuick: boolean } = { includeQuick: true }): Promise<CircuitSummary[]> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("circuits")
-    .select("id, name, description, format, is_published, source, created_for, created_at")
-    .order("created_at", { ascending: true });
-  const rows = (data as Omit<CircuitSummary, "moveCount" | "roundCount">[] | null) ?? [];
+    .select("id, name, description, format, is_published, source, created_for, created_at, params")
+    .order("created_at", { ascending: true })
+    .limit(500);
+  const rows = ((data as (Omit<CircuitSummary, "moveCount" | "roundCount"> & { params?: unknown })[] | null) ?? []).filter(
+    (r) => (opts.includeQuick ? keptOrNotQuick(r) : r.source !== "quick"),
+  );
   if (rows.length === 0) return [];
 
   const { data: items } = await supabase

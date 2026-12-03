@@ -1,13 +1,12 @@
 import Link from "next/link";
-import { Play } from "lucide-react";
+import { Play, Wand2 } from "lucide-react";
 import { circuitSummaryLine } from "@/lib/circuits/summary";
 import type { CircuitSummary } from "@/lib/data/circuits";
 
 // The timed workouts a client can play: the ones their coach has shared and
-// any made for them. Renders nothing when there are none.
+// any made for them, under the way in to building their own.
 export function TimedWorkouts({ circuits }: { circuits: CircuitSummary[] }) {
   const playable = circuits.filter((c) => c.moveCount > 0);
-  if (playable.length === 0) return null;
 
   return (
     <section className="flex flex-col gap-3">
@@ -17,6 +16,18 @@ export function TimedWorkouts({ circuits }: { circuits: CircuitSummary[] }) {
           Press play and follow along. The timer and the beeps keep the pace.
         </p>
       </div>
+      <Link
+        href="/training/quick"
+        className="flex items-center justify-between gap-4 rounded-2xl border border-forest bg-forest p-5 text-bone shadow-[var(--shadow-card)] transition-colors hover:bg-forest-deep"
+      >
+        <div className="min-w-0">
+          <p className="font-[family-name:var(--font-display)] text-[20px] leading-tight">Build a quick workout</p>
+          <p className="mt-1 text-[13px] text-bone/80">Where you are, how long you have, what to work.</p>
+        </div>
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-amber text-[#23170c]">
+          <Wand2 size={18} aria-hidden="true" />
+        </span>
+      </Link>
       {playable.map((c) => (
         <Link
           key={c.id}
