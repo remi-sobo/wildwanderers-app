@@ -4,6 +4,18 @@ A running log of where the build is. Update it at the end of every work session,
 newest at the top. This is the fast answer to "where are we."
 
 ## Status
+Email test mode off, 2026-12-03: MESSAGING_TEST_ONLY_TO was removed from
+Vercel Production and production redeployed, so a send from Fitness,
+Email now reaches the real list. Checked first: the delivered Test 3
+email carries an https unsubscribe link with no tracking rewrite, the
+page confirms and writes the unsubscribe, and the composer then counts
+that address as "1 unsubscribed skipped". The check's unsubscribe row
+and blank draft were removed after. First real send: the Sunday pop-up
+email went out at 3:47 PM PST to 10 addresses, 9 delivered, 1 permanent
+bounce (the address on file for Aster Kibrom). Open: fix or remove that
+bounced address; the links CNAME still fails in Resend, so opens do not
+register.
+
 Delete a timed workout, on branch coach/delete-workout, 2026-12-03 (not
 pushed): Timed workouts gets a Delete button with a confirm step, on any
 workout that is not shared. A shared one has to stop sharing first. A
