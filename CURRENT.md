@@ -4,6 +4,147 @@ A running log of where the build is. Update it at the end of every work session,
 newest at the top. This is the fast answer to "where are we."
 
 ## Status
+Email test mode off, 2026-12-03: MESSAGING_TEST_ONLY_TO was removed from
+Vercel Production and production redeployed, so a send from Fitness,
+Email now reaches the real list. Checked first: the delivered Test 3
+email carries an https unsubscribe link with no tracking rewrite, the
+page confirms and writes the unsubscribe, and the composer then counts
+that address as "1 unsubscribed skipped". The check's unsubscribe row
+and blank draft were removed after. First real send: the Sunday pop-up
+email went out at 3:47 PM PST to 10 addresses, 9 delivered, 1 permanent
+bounce (the address on file for Aster Kibrom). Open: fix or remove that
+bounced address; the links CNAME still fails in Resend, so opens do not
+register.
+
+Delete a timed workout, on branch coach/delete-workout, 2026-12-03 (not
+pushed): Timed workouts gets a Delete button with a confirm step, on any
+workout that is not shared. A shared one has to stop sharing first. A
+client's own quick workout is never deleted from here. Moves go with the
+workout (cascade); each delete is audited. No schema change. Types and
+build pass; not tried in a browser. The coach builder merged as #35 and
+was checked live with a test save, since removed.
+
+Coach builder, on branch quick/coach-builder, 2026-12-02 (not pushed):
+Gabe can build a workout himself at /fitness/workouts/new, from a Build a
+workout button on Timed workouts. It is the client's Quick Workout builder
+with a name field: same fixed rules, same swaps, no AI. Save and play
+stores it as a coach workout (source coach, not shared) and opens the
+player; he shares it from Timed workouts when it is ready. No schema
+change. Not tried in a browser.
+
+Player above the shell and eight music tracks, on branch
+library/player-above-shell, 2026-12-02: the overlay port and music merged
+as #33 with migration 20261203000003 applied to production (the clips
+bucket takes MP3). Remi's first look showed the player's left side hidden:
+its full-screen layers sat inside the shell's content column, a stacking
+layer under the side rail and the phone's bottom bar. The player now
+renders at the top of the page through a portal, with the org's colour
+overrides passed back in. Music goes from three slots to eight, since
+library songs run about three minutes. Gabe asked for lighter chill hop
+and soft house (Dec 2); eight Epidemic Sound tracks are in
+Videos/_app_media/music_chill. Artlist gave watermarked files only (no
+subscription), so none are used. Still not tried on a device.
+
+Player: overlay port, music and the X, on branch library/player-music,
+2026-12-02 (not pushed, not deployed, migration 20261203000003 not
+applied anywhere): the running screen is rebuilt element for element from
+the approved grizzly-overlay.html (one unit is a 1920th of the screen),
+with the current block filling as it runs. The org's music (up to three
+MP3s beside the clips, uploaded on /fitness/workouts) plays in turn under
+a workout at about a third volume through a gain node, quiet under the
+outdoor welcome and fading at the end; a music button separate from the
+beep mute, remembered on the device. An X stays top left through welcome,
+workout and send-off: it pauses everything and asks End workout?, Keep
+going resumes exactly there, End logs nothing. The start screen shows
+equipment and the music choice. The welcome and send-off stay for outdoor
+workouts only (Remi, Dec 2), so there is no per-circuit override. Not yet
+tried on a device: sound on iPhone and iPad is the open question. The
+five media files still need uploading by Remi.
+
+Quick Workout merged (#32) and live, 2026-12-02 (migration 20261203000002
+applied to production and verified): a
+client picks where, how long, what to work and one of three work and rest
+pairs at /training/quick, sees the workout by round, can swap or shuffle,
+and presses Start. Fixed rules in src/lib/quick/rules.ts pick the moves
+from the clip library; there is no AI in this path. Start saves a circuit
+(source quick) made for that client and opens the player. The coach sees
+the week's quick workouts on /fitness/workouts and clips per area on
+Movements. Movements gain impact and posture; No jumping keeps only
+moves marked low impact. Not built from the spec: the open-flag default
+and line (no flags table in this repo), and the 45 minute cooldown offer.
+The 36 Cooley clips are imported in production with clips and posters.
+Not yet tried in a browser. See specs/WW_Quick_Workout_Spec.md (where it
+says timed_workouts, read circuits).
+
+Outdoor welcome and send-off, on branch library/outdoor-bookends,
+2026-12-02 (not pushed, not deployed, no migration): the player's start
+screen gains "I am training outside today" when the org has uploaded its
+two clips, and it is on from the start for a quick workout built for
+outside. On, the welcome plays with sound before the countdown and the
+send-off after the last interval; both can be skipped and the clock never
+runs during them. Staff upload the two clips on /fitness/workouts; they
+live in the private movement-clips bucket at fixed names in the org's
+folder. Not yet tried on a device, where sound on the send-off needs
+checking. Next: Quick Workout (WW_Quick_Workout_Spec).
+
+Workout player, Phase B merged (#31) and live, 2026-12-02 (migration
+20261203000001 applied to production and verified): a
+circuit plays live at /workout/[id] in the approved Grizzly layout, for
+staff and clients alike (RLS decides who reaches it). The clock runs off
+performance.now() through a pure timeline module, so a pause loses no
+time; Web Audio beeps, a screen wake lock, the next clip loaded ahead,
+skip, mute, and a no-equipment switch. Staff play and share circuits at
+/fitness/workouts; a client sees shared ones on Training, and finishing
+leaves a plain check-in. The Grizzly gets its nine moves in the video's
+order. Not yet run on an iPad. The 36 Cooley clips are imported by
+Remi from supabase/seed/cooley_library_import.csv, whose tags are a
+draft for Gabe to correct.
+
+Exercise library, Phase A merged (#30) and live, 2026-12-02 (migrations
+20261130000004 and 20261130000005 applied to production and verified):
+exercise_library gains the clip
+library tags (slug, areas, muscles, level, sides, substitution, clip and
+poster paths); it was extended, not replaced. The spec's workouts and
+workout_items are circuits and circuit_items, because workouts already
+means a plan day. Clips live in the private movement-clips bucket and are
+read through one-hour signed links minted on the server. Add movement has
+a Clip library card, and /fitness/movements/import loads a CSV with its
+clips after a dry run. The Grizzly is seeded with its nine movements but
+no items until Phase B. The screens have not been tried in a browser
+yet. See specs/WW_Library_Builder_Content_Spec.md.
+
+Email messaging and pop-ups in Fitness, merged (#28) and live, 2026-12-02,
+in test mode (MESSAGING_TEST_ONLY_TO is set, nothing reaches the list):
+Gabe writes, tests, schedules and sends email to the pop-up list or
+clients from Fitness, Email, and sees who opened. One send path
+(src/lib/messaging/sendEmail.ts): it drops anyone unsubscribed at send
+time, sends one copy per address, does nothing on a message already
+sent, and refuses a message with a bracketed blank left in it. New:
+email_unsubscribes and a public /unsubscribe/[token] page (nothing
+stored an unsubscribe before), /api/cron/messages every five minutes
+behind CRON_SECRET, /api/webhooks/resend for delivered, opened and
+bounced. Scheduling is refused 9pm to 8am Pacific. The outbound tables
+are owner read-only; every write goes app-side through the service role.
+Pop-ups moved from /business/popup to /fitness/popup with 301s. The next
+pop-up days are Sunday Dec 6 and Sunday Dec 20 (a data migration; the
+date was never in code). A Dec 6 draft is in Fitness, Email,
+8:00 to 9:30, no blanks, not sent.
+Resend is the only send path (no Google Workspace send).
+Cron path: the Vercel cron in vercel.json (the team is on Pro), seen
+running every five minutes. Checked live: a test send delivered, the
+delivered status came back through the webhook, a scheduled message went
+out on the next cron run, pop-ups under Fitness with the old URL
+redirecting, phone-size screens. The production Supabase service role key
+was another project's and was replaced on 2026-12-02. Open: the
+unsubscribe link went out without https:// (fixed in Messaging 9, not yet
+deployed), so unsubscribe and the skip after it are not checked; opens
+cannot register until the links CNAME for wildwanderers.life verifies in
+Resend; NEXT_PUBLIC_APP_URL in Vercel needs https:// (password reset
+links, inquiry alerts and the waiver QR read it too). Then remove
+MESSAGING_TEST_ONLY_TO and redeploy for Gabe to send. SMS waits on
+Twilio. Local SQL tests need Postgres 16 (brew, PG_BIN and
+LC_ALL=en_US.UTF-8).
+
 Schedule one-day moves, Phase 4b on branch, 2026-10-22: dragging or
 resizing a repeating block moves just that day (schedule_block_overrides),
 with Every week and Undo in the toast. Non-weekly repeats now recur on the

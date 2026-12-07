@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { ExerciseComposer } from "@/components/coach/ExerciseComposer";
+import { getSubstitutionOptions } from "@/lib/data/exercises";
 
-export default function NewMovementPage() {
+export default async function NewMovementPage() {
+  const substitutions = await getSubstitutionOptions();
   return (
     <div className="flex flex-col gap-6">
       <div>
@@ -17,7 +19,7 @@ export default function NewMovementPage() {
           Add a movement
         </h1>
       </div>
-      <ExerciseComposer mode="create" />
+      <ExerciseComposer mode="create" substitutions={substitutions} />
     </div>
   );
 }

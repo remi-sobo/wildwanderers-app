@@ -42,6 +42,14 @@ const nextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
+  // Pop-ups moved from Business to Fitness. The old addresses answer 301 so
+  // a bookmark, a home-screen shortcut or an old link still lands.
+  async redirects() {
+    return [
+      { source: "/business/popup", destination: "/fitness/popup", statusCode: 301 },
+      { source: "/business/popup/:path*", destination: "/fitness/popup/:path*", statusCode: 301 },
+    ];
+  },
 };
 
 export default withPWA(nextConfig);

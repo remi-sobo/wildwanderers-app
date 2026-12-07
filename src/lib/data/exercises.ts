@@ -1,5 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import type { ExerciseKind } from "@/lib/data/plans";
+import { getSessionProfile } from "@/lib/auth/get-profile";
+import { signClipPaths } from "@/lib/exercises/clips";
 
 export type LibraryItem = {
   id: string;
@@ -35,10 +37,27 @@ export type ManagedMovement = LibraryItem & {
   // How many workout prescriptions point at this movement. When > 0 we retire
   // rather than delete, so plan history keeps its link.
   usage_count: number;
+  // The clip library's tags (null or empty on an ordinary movement).
+  slug: string | null;
+  areas: string[];
+  muscles: string[];
+  level: string | null;
+  sides: string | null;
+  substitution_id: string | null;
+  substitution_note: string | null;
+  clip_path: string | null;
+  poster_path: string | null;
+  clip_seconds: number | null;
+  impact: string | null;
+  posture: string | null;
 };
 
+// One movement for the edit screen, with short-lived signed links to its clip
+// and poster when it has them.
+export type EditableMovement = ManagedMovement & { clip_url: string | null; poster_url: string | null };
+
 const MANAGED_COLUMNS =
-  "id, title, kind, muscle_group, equipment, media_url, default_sets, default_reps, cues, instructions, is_active, sort_order";
+  "id, title, kind, muscle_group, equipment, media_url, default_sets, default_reps, cues, instructions, is_active, sort_order, slug, areas, muscles, level, sides, substitution_id, substitution_note, clip_path, poster_path, clip_seconds, impact, posture";
 
 // Every movement in the org, staff-facing. RLS lets owner and coach read the
 // full library (active and retired); a client never reaches this path.
@@ -69,7 +88,7 @@ export async function getManagedMovements(): Promise<ManagedMovement[]> {
 
 // A single movement for the edit screen. Returns null if it is not in the
 // caller's org (RLS) or does not exist.
-export async function getMovement(id: string): Promise<ManagedMovement | null> {
+export async function getMovement(id: string): Promise<EditableMovement | null> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("exercise_library")
@@ -82,5 +101,26 @@ export async function getMovement(id: string): Promise<ManagedMovement | null> {
     .from("workout_exercises")
     .select("id", { count: "exact", head: true })
     .eq("library_item_id", id);
-  return { ...row, usage_count: count ?? 0 };
+  const session = await getSessionProfile();
+  const urls = await signClipPaths(session?.profile?.org_id ?? null, [row.clip_path, row.poster_path]);
+  return {
+    ...row,
+    usage_count: count ?? 0,
+    clip_url: row.clip_path ? (urls.get(row.clip_path) ?? null) : null,
+    poster_url: row.poster_path ? (urls.get(row.poster_path) ?? null) : null,
+  };
+}
+
+// The tagged movements a substitution can point at: the library rows with a
+// slug. RLS scopes it to the org.
+export type SubstitutionOption = { id: string; title: string; equipment: string | null };
+export async function getSubstitutionOptions(): Promise<SubstitutionOption[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("exercise_library")
+    .select("id, title, equipment")
+    .not("slug", "is", null)
+    .eq("is_active", true)
+    .order("title", { ascending: true });
+  return (data as SubstitutionOption[] | null) ?? [];
 }

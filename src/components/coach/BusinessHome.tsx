@@ -40,7 +40,7 @@ function comingUpTitle(c: ComingUp): string {
 }
 
 function comingUpHref(c: ComingUp): string {
-  return c.kind === "popup" ? `/business/popup/${c.id}` : `/boys/${c.program_id}`;
+  return c.kind === "popup" ? `/fitness/popup/${c.id}` : `/boys/${c.program_id}`;
 }
 
 export function BusinessHome({

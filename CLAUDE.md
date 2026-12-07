@@ -120,3 +120,20 @@ small enough to review and revert.
 ## Security rules
 
 For any change that touches sign-in, data access, database schema, secrets, dependencies or AI features, follow @SECURITY_RULES.md.
+
+## Remi's brain
+
+Remi's context lives in the private repo `remi-sobo/remi-brain`: who he is, how he works, his voice, and every life and work area. This repo's own rules win on anything about this codebase. The brain wins on who Remi is and how he wants to work.
+
+- At session start, if remi-brain is not already in the session, attach it (add_repo, owner `remi-sobo`, repo `remi-brain`, read access) and clone it to `~/remi-brain`. If `~/remi-brain` exists, run `git -C ~/remi-brain pull --quiet` instead.
+- Read `~/remi-brain/CLAUDE.md`, then `areas/12-sobo-clients.md`. Skip `private/` unless the task is about money or health.
+- If the brain cannot be reached, say so in one line and keep going.
+- Never copy client data, secrets or credentials into the brain.
+
+## Closing rule: brain check
+
+At the end of any session that shipped a change or settled a decision, ask Remi one question: "Anything here for the brain?" Under it, offer up to 3 specific edits, each as a file path plus the exact line to add or change. Only durable things belong there: decisions, preferences, how something works now, a lesson learned. Task status does not; that goes in this repo's `CURRENT.md`.
+
+- If Remi says yes, attach remi-brain with push access, make only the edits he approved, commit to `main` with a plain message, and push.
+- If he says no or moves on, drop it. Never commit to the brain without his yes.
+- Skip the question for sessions that shipped nothing and decided nothing.
