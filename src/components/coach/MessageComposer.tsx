@@ -163,7 +163,6 @@ export function MessageComposer({
   const groups = [
     "Kids, ages 3 to 5",
     "Kids, K to 2nd",
-    "Kids, both groups",
     "Pop-up list",
     "Library list",
     "Clients",

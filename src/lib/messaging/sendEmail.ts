@@ -149,10 +149,20 @@ async function clientContacts(admin: Admin, orgId: string, onlyIds: string[] | n
 }
 
 async function subscriberContacts(admin: Admin, orgId: string, onlyIds: string[] | null): Promise<Contact[]> {
-  let query = admin.from("library_subscribers").select("id, email").eq("org_id", orgId);
-  // The pop-up list is everyone who signed up through the pop-up door.
-  query = onlyIds ? query.in("id", onlyIds) : query.eq("source", "saturday");
-  const { data, error } = await query;
+  let ids = onlyIds;
+  if (!ids) {
+    // The pop-up list is everyone on the Sunday list (list_memberships),
+    // whichever door they first came through.
+    const { data, error } = await admin
+      .from("list_memberships")
+      .select("subscriber_id")
+      .eq("org_id", orgId)
+      .eq("list_key", "popup_sunday");
+    if (error) throw new ListReadError("the subscriber list");
+    ids = ((data ?? []) as { subscriber_id: string }[]).map((m) => m.subscriber_id);
+    if (ids.length === 0) return [];
+  }
+  const { data, error } = await admin.from("library_subscribers").select("id, email").eq("org_id", orgId).in("id", ids);
   if (error) throw new ListReadError("the subscriber list");
   return ((data ?? []) as { id: string; email: string }[]).map((s) => ({ type: "subscriber", id: s.id, email: s.email }));
 }

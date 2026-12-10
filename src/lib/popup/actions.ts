@@ -249,6 +249,14 @@ export async function addWalkUp(dayId: string, input: WalkUpInput): Promise<Popu
     const { data: sub } = await supabase.from("library_subscribers").select("id").ilike("email", exact(email)).maybeSingle();
     if (sub) {
       subscriberId = sub.id as string;
+      // Already on another list (kids, library): add the Sunday list too.
+      // The trigger on library_subscribers covers a new row below.
+      await supabase
+        .from("list_memberships")
+        .upsert(
+          { org_id: ctx.orgId, subscriber_id: subscriberId, list_key: "popup_sunday" },
+          { onConflict: "subscriber_id,list_key", ignoreDuplicates: true },
+        );
     } else {
       const { data: created, error } = await supabase
         .from("library_subscribers")

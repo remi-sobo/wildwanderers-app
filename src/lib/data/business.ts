@@ -365,10 +365,11 @@ export async function getNewInquiries(): Promise<LeadInquiry[]> {
 }
 
 // ── Subscriber lists (the pop-up and the library) ───────────
-// Read-only view of library_subscribers by the door they signed up through:
-// 'saturday' is the pop-up form, 'trailhead' the library signup. Owner RLS
-// (owner_manages_subscribers) scopes the read to the owner's org.
+// Read-only view of a list (list_memberships): 'saturday' is the Sunday
+// pop-up list, 'trailhead' the library list. A person can be on both. Owner
+// RLS on both tables scopes the read to the owner's org.
 export type SubscriberSource = "saturday" | "trailhead";
+const LIST_KEY: Record<SubscriberSource, string> = { saturday: "popup_sunday", trailhead: "library" };
 
 export type Subscriber = {
   id: string;
@@ -380,9 +381,9 @@ export type Subscriber = {
 export async function getSubscribers(source: SubscriberSource): Promise<Subscriber[]> {
   const supabase = await createClient();
   const { data } = await supabase
-    .from("library_subscribers")
-    .select("id, email, name, created_at")
-    .eq("source", source)
+    .from("list_memberships")
+    .select("library_subscribers!inner(id, email, name, created_at)")
+    .eq("list_key", LIST_KEY[source])
     .order("created_at", { ascending: false });
-  return (data ?? []) as Subscriber[];
+  return ((data ?? []) as unknown as { library_subscribers: Subscriber }[]).map((m) => m.library_subscribers);
 }
