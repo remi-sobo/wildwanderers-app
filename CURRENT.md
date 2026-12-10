@@ -4,6 +4,15 @@ A running log of where the build is. Update it at the end of every work session,
 newest at the top. This is the fast answer to "where are we."
 
 ## Status
+Kids lists in the email picker, 2026-12-10 (PR on claude/project-thread-c1g3xm):
+the marketing site's new /kids signup tags library_subscribers.source as
+kids_3to5, kids_k2 or kids_both. Fitness, Email, Pick people now shows those
+as their own groups (Kids, ages 3 to 5 / K to 2nd / both groups), with a
+Pick all or Clear button on every group. No schema change. A kids email
+already on another list keeps its first source. Decided with Gabe Dec 10:
+corporate paused, kids pop-ups are the focus. Open: Palo Alto park permit
+(rule R1-21) and insurance for youth sessions.
+
 Email test mode off, 2026-12-03: MESSAGING_TEST_ONLY_TO was removed from
 Vercel Production and production redeployed, so a send from Fitness,
 Email now reaches the real list. Checked first: the delivered Test 3

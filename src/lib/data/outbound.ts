@@ -87,7 +87,17 @@ export type PickablePerson = {
   id: string;
   label: string; // name when we have one, else the email
   email: string;
-  group: "Pop-up list" | "Library list" | "Clients";
+  group: SubscriberGroup | "Clients";
+};
+
+// Which list a subscriber joined, by the door they came through. The kids
+// doors (wildwanderers.life/kids) tag the child's group in `source`.
+export type SubscriberGroup = "Kids, ages 3 to 5" | "Kids, K to 2nd" | "Kids, both groups" | "Pop-up list" | "Library list";
+const GROUP_BY_SOURCE: Record<string, SubscriberGroup> = {
+  kids_3to5: "Kids, ages 3 to 5",
+  kids_k2: "Kids, K to 2nd",
+  kids_both: "Kids, both groups",
+  saturday: "Pop-up list",
 };
 
 // Everyone the owner can pick by hand: both subscriber lists, and clients who
@@ -105,7 +115,7 @@ export async function getPickablePeople(orgId: string): Promise<{ people: Pickab
     id: s.id,
     label: s.name || s.email,
     email: s.email,
-    group: s.source === "saturday" ? "Pop-up list" : "Library list",
+    group: GROUP_BY_SOURCE[s.source] ?? "Library list",
   }));
 
   const clientRows = (clients ?? []) as { id: string; first_name: string; last_name: string; user_id: string | null }[];
