@@ -160,7 +160,23 @@ export function MessageComposer({
     });
   }
 
-  const groups = ["Pop-up list", "Library list", "Clients"] as const;
+  const groups = [
+    "Kids, ages 3 to 5",
+    "Kids, K to 2nd",
+    "Pop-up list",
+    "Library list",
+    "Clients",
+  ] as const;
+
+  // Pick or clear a whole group at once, so a kids group is one tap.
+  function toggleGroup(inGroup: PickablePerson[]) {
+    const all = inGroup.every((p) => picks.some((x) => x.type === p.type && x.id === p.id));
+    setPicks((cur) =>
+      all
+        ? cur.filter((x) => !inGroup.some((p) => p.type === x.type && p.id === x.id))
+        : [...cur, ...inGroup.filter((p) => !cur.some((x) => x.type === p.type && x.id === p.id)).map((p) => ({ type: p.type, id: p.id }))],
+    );
+  }
   const willGet = count?.willGet ?? 0;
 
   return (
@@ -215,7 +231,16 @@ export function MessageComposer({
               if (inGroup.length === 0) return null;
               return (
                 <fieldset key={g}>
-                  <legend className="text-[12.5px] font-semibold text-bark">{g}</legend>
+                  <legend className="flex w-full items-center justify-between gap-3 text-[12.5px] font-semibold text-bark">
+                    <span>{g}</span>
+                  </legend>
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(inGroup)}
+                    className="inline-flex min-h-11 items-center text-[13px] font-semibold text-forest hover:text-forest-deep"
+                  >
+                    {inGroup.every((p) => picks.some((x) => x.type === p.type && x.id === p.id)) ? "Clear this group" : `Pick all ${inGroup.length}`}
+                  </button>
                   <div className="mt-1 flex flex-col">
                     {inGroup.map((p) => (
                       <label key={`${p.type}:${p.id}`} className="flex min-h-11 cursor-pointer items-center gap-3 text-[14.5px] text-[color:var(--color-text)]">

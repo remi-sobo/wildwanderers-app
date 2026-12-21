@@ -4,6 +4,31 @@ A running log of where the build is. Update it at the end of every work session,
 newest at the top. This is the fast answer to "where are we."
 
 ## Status
+Kids pop-ups phase 1, lists a person can be on more than one of, 2026-12-10
+(PR on claude/project-thread-c1g3xm, spec specs/kids-popups.md approved by
+Remi Dec 10). Migration 20261210000001_list_memberships adds
+list_memberships (popup_sunday, kids_3to5, kids_k2, library), backfilled
+from source, a trigger so every old insert path still lands on a list, and
+join_list, the public signup door that adds lists for someone already
+signed up. Fixes a real gap: a Sunday parent who joined a kids list was
+silently dropped from it. The Sunday email audience, roll call list,
+Fitness Pop-up lists and Pick people now read memberships. Access tests:
+supabase/tests/list_memberships.test.sql (npm run test:rls, all pass).
+The marketing site (wildwanderers PR 15) calls join_list and falls back to
+the old insert until the migration is live. **Deploy order: apply the
+migration before merging this PR**, or the Sunday email and roll call read
+an empty table. NOT applied to production yet. Open: the weekly library note
+still goes to every subscriber, kids parents included (unchanged).
+
+Kids lists in the email picker, 2026-12-10 (PR on claude/project-thread-c1g3xm):
+the marketing site's new /kids signup tags library_subscribers.source as
+kids_3to5, kids_k2 or kids_both. Fitness, Email, Pick people now shows those
+as their own groups (Kids, ages 3 to 5 / K to 2nd / both groups), with a
+Pick all or Clear button on every group. No schema change. A kids email
+already on another list keeps its first source. Decided with Gabe Dec 10:
+corporate paused, kids pop-ups are the focus. Open: Palo Alto park permit
+(rule R1-21) and insurance for youth sessions.
+
 Email test mode off, 2026-12-03: MESSAGING_TEST_ONLY_TO was removed from
 Vercel Production and production redeployed, so a send from Fitness,
 Email now reaches the real list. Checked first: the delivered Test 3

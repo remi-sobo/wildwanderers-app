@@ -87,7 +87,17 @@ export type PickablePerson = {
   id: string;
   label: string; // name when we have one, else the email
   email: string;
-  group: "Pop-up list" | "Library list" | "Clients";
+  group: SubscriberGroup | "Clients";
+};
+
+// The lists a subscriber is on (list_memberships). A parent on two lists
+// shows under both groups; picking them in either picks the same person.
+export type SubscriberGroup = "Kids, ages 3 to 5" | "Kids, K to 2nd" | "Pop-up list" | "Library list";
+const GROUP_BY_LIST: Record<string, SubscriberGroup> = {
+  kids_3to5: "Kids, ages 3 to 5",
+  kids_k2: "Kids, K to 2nd",
+  popup_sunday: "Pop-up list",
+  library: "Library list",
 };
 
 // Everyone the owner can pick by hand: both subscriber lists, and clients who
@@ -96,17 +106,19 @@ export type PickablePerson = {
 export async function getPickablePeople(orgId: string): Promise<{ people: PickablePerson[]; clientsWithoutEmail: number }> {
   const supabase = await createClient();
   const [{ data: subs }, { data: clients }] = await Promise.all([
-    supabase.from("library_subscribers").select("id, email, name, source").order("created_at", { ascending: true }),
+    supabase
+      .from("list_memberships")
+      .select("list_key, library_subscribers!inner(id, email, name, created_at)")
+      .order("created_at", { ascending: true }),
     supabase.from("clients").select("id, first_name, last_name, user_id").eq("status", "active").order("first_name", { ascending: true }),
   ]);
 
-  const people: PickablePerson[] = ((subs ?? []) as { id: string; email: string; name: string | null; source: string }[]).map((s) => ({
-    type: "subscriber",
-    id: s.id,
-    label: s.name || s.email,
-    email: s.email,
-    group: s.source === "saturday" ? "Pop-up list" : "Library list",
-  }));
+  type MembershipRow = { list_key: string; library_subscribers: { id: string; email: string; name: string | null } };
+  const people: PickablePerson[] = ((subs ?? []) as unknown as MembershipRow[]).flatMap((m) => {
+    const s = m.library_subscribers;
+    const group = GROUP_BY_LIST[m.list_key];
+    return s && group ? [{ type: "subscriber" as const, id: s.id, label: s.name || s.email, email: s.email, group }] : [];
+  });
 
   const clientRows = (clients ?? []) as { id: string; first_name: string; last_name: string; user_id: string | null }[];
   const withLogin = clientRows.filter((c) => c.user_id);

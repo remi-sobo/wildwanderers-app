@@ -92,7 +92,10 @@ export async function getRollCall(dayId: string): Promise<RollCall | null> {
       .eq("kind", "popup_waiver")
       .eq("is_active", true)
       .maybeSingle(),
-    supabase.from("library_subscribers").select("id, email, name, phone").eq("source", "saturday"),
+    supabase
+      .from("list_memberships")
+      .select("library_subscribers!inner(id, email, name, phone)")
+      .eq("list_key", "popup_sunday"),
     supabase.from("popup_guests").select("id, full_name, email, phone, age_if_minor, subscriber_id"),
     supabase.from("popup_attendance").select("guest_id, brought_by, free_session").eq("popup_day_id", dayId),
   ]);
@@ -141,7 +144,9 @@ export async function getRollCall(dayId: string): Promise<RollCall | null> {
       waiver: waivers.get(g.id) ?? null,
     };
   });
-  for (const s of (subs ?? []) as { id: string; email: string; name: string | null; phone: string | null }[]) {
+  type S = { id: string; email: string; name: string | null; phone: string | null };
+  const subRows = ((subs ?? []) as unknown as { library_subscribers: S }[]).map((m) => m.library_subscribers).filter(Boolean);
+  for (const s of subRows) {
     if (linked.has(s.id)) continue;
     rows.push({
       key: `s:${s.id}`,
@@ -176,7 +181,7 @@ export async function getRollCall(dayId: string): Promise<RollCall | null> {
   return {
     day: day as RollCall["day"],
     rows,
-    onList: (subs ?? []).length,
+    onList: subRows.length,
     waiverReady: !!form,
     signUrl,
     signQrSvg,
