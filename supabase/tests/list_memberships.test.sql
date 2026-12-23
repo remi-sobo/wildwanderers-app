@@ -137,13 +137,27 @@ end $$;
 rollback;
 
 -- ── 5. A waiver opt-in from a kids parent adds the Sunday list ──
--- Uses the seeded Wild Wanderers org and its Dec 20 day (still signable).
+-- Uses the seeded Wild Wanderers org and its Dec 20 day, moved to tomorrow
+-- inside this transaction so the test does not expire with the date.
 begin;
 insert into library_subscribers (org_id, email, source)
 select id, 'kidsparent@ex.co', 'kids_3to5' from organizations where slug = 'wild-wanderers-fitness';
 select set_config('test.token', d.sign_token, true) from popup_days d join organizations o on o.id = d.org_id
 where o.slug = 'wild-wanderers-fitness' and (d.starts_at at time zone 'America/Los_Angeles')::date = date '2026-12-20';
+update popup_days set starts_at = now() + interval '1 day', ends_at = null
+where sign_token = current_setting('test.token');
+-- Signing is server only since 20261126000001: the public role is refused,
+-- and the site signs with the server's role.
 set local role anon;
+do $$ begin
+  begin
+    perform public.sign_popup_waiver(current_setting('test.token'), 'Kim Parent', 'kidsparent@ex.co', null, null, 'Em', '555', true,
+            'Kim Parent', null, null, true, null, null);
+    assert false, '5: anon cannot sign directly';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+set local role service_role;
 do $$ begin
   assert (public.sign_popup_waiver(current_setting('test.token'), 'Kim Parent', 'kidsparent@ex.co', null, null, 'Em', '555', true,
           'Kim Parent', null, null, true, null, null))->>'ok' = 'true', '5: signs';
