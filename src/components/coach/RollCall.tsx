@@ -20,6 +20,7 @@ import {
   updatePopupLocation,
   type WalkUpInput,
 } from "@/lib/popup/actions";
+import { SERIES } from "@/lib/popup/series";
 import type { RollCall as RollCallData, RollRow } from "@/lib/data/popup";
 
 const field =
@@ -72,6 +73,7 @@ function WaiverChip({ row }: { row: RollRow }) {
 
 export function RollCall({ data }: { data: RollCallData }) {
   const router = useRouter();
+  const info = SERIES[data.day.series];
   const [rows, setRows] = useState<RollRow[]>(data.rows);
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -240,12 +242,12 @@ export function RollCall({ data }: { data: RollCallData }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <Link href="/fitness/popup?list=days" className="inline-flex min-h-11 items-center gap-1.5 self-start text-[13.5px] font-semibold text-forest">
-        <ArrowLeft size={16} aria-hidden="true" /> Pop-up days
+      <Link href={info.kids ? `/fitness/popup?group=${info.key}&list=days` : "/fitness/popup?list=days"} className="inline-flex min-h-11 items-center gap-1.5 self-start text-[13.5px] font-semibold text-forest">
+        <ArrowLeft size={16} aria-hidden="true" /> {info.kids ? `${info.label} days` : "Pop-up days"}
       </Link>
 
       <section className="rounded-2xl bg-forest-deep p-5 text-bone shadow-[var(--shadow-card)]">
-        <p className="eyebrow text-[color:var(--color-cream)]">Roll call</p>
+        <p className="eyebrow text-[color:var(--color-cream)]">{info.kids ? `Roll call, ${info.label}` : "Roll call"}</p>
         <p className="mt-1 min-h-[32px] font-[family-name:var(--font-display)] text-[26px] leading-tight">{dateLabel}</p>
         <LocationLine dayId={data.day.id} location={data.day.location} />
         <div className="mt-4 grid grid-cols-2 gap-3">

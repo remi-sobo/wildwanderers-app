@@ -3,6 +3,7 @@ import QRCode from "qrcode";
 import { createClient } from "@/lib/supabase/server";
 import { requireOwner } from "@/lib/auth/require-owner";
 import { auditLog } from "@/lib/audit/log";
+import type { Series } from "@/lib/popup/series";
 
 // The pop-up roll call (specs/popup-roll-call.md). Owner-only reads; owner
 // RLS on every popup_* table is the real boundary, requireOwner is the door.
@@ -16,10 +17,14 @@ export type PopupDay = {
   free: number;
 };
 
-export async function getPopupDays(): Promise<PopupDay[]> {
+export async function getPopupDays(series: Series): Promise<PopupDay[]> {
   const supabase = await createClient();
   const [{ data: days }, { data: att }] = await Promise.all([
-    supabase.from("popup_days").select("id, starts_at, ends_at, location").order("starts_at", { ascending: true }),
+    supabase
+      .from("popup_days")
+      .select("id, starts_at, ends_at, location")
+      .eq("series", series)
+      .order("starts_at", { ascending: true }),
     supabase.from("popup_attendance").select("popup_day_id, free_session"),
   ]);
   const here = new Map<string, number>();
@@ -64,7 +69,7 @@ export type RollRow = {
 };
 
 export type RollCall = {
-  day: { id: string; starts_at: string; ends_at: string | null; location: string | null; sign_token: string };
+  day: { id: string; series: Series; starts_at: string; ends_at: string | null; location: string | null; sign_token: string };
   rows: RollRow[];
   onList: number;
   waiverReady: boolean;
@@ -80,7 +85,7 @@ export async function getRollCall(dayId: string): Promise<RollCall | null> {
 
   const { data: day } = await supabase
     .from("popup_days")
-    .select("id, starts_at, ends_at, location, sign_token")
+    .select("id, series, starts_at, ends_at, location, sign_token")
     .eq("id", dayId)
     .maybeSingle();
   if (!day) return null;
@@ -95,7 +100,7 @@ export async function getRollCall(dayId: string): Promise<RollCall | null> {
     supabase
       .from("list_memberships")
       .select("library_subscribers!inner(id, email, name, phone)")
-      .eq("list_key", "popup_sunday"),
+      .eq("list_key", day.series),
     supabase.from("popup_guests").select("id, full_name, email, phone, age_if_minor, subscriber_id"),
     supabase.from("popup_attendance").select("guest_id, brought_by, free_session").eq("popup_day_id", dayId),
   ]);

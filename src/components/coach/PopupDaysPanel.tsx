@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CalendarPlus, ChevronRight, ClipboardCheck } from "lucide-react";
 import { createPopupDay } from "@/lib/popup/actions";
+import { nextOpenDate, SERIES, type Series } from "@/lib/popup/series";
 import type { PopupDay } from "@/lib/data/popup";
 
 // The pop-up days: the next one up top with a big Take roll button, then the
@@ -13,6 +14,7 @@ import type { PopupDay } from "@/lib/data/popup";
 
 const field =
   "h-11 w-full rounded-lg border border-[color:var(--border-strong)] bg-card px-3 text-[16px] md:text-[14px] text-ink outline-none focus:border-amber";
+const labelText = "text-[13px] font-semibold text-[color:var(--color-text)]";
 
 function dayLabel(iso: string) {
   return new Date(iso).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
@@ -22,11 +24,14 @@ function timeLabel(start: string, end: string | null) {
   return end ? `${t(start)} to ${t(end)}` : t(start);
 }
 
-export function PopupDaysPanel({ days }: { days: PopupDay[] }) {
+export function PopupDaysPanel({ series, days }: { series: Series; days: PopupDay[] }) {
   const router = useRouter();
-  const [date, setDate] = useState("");
-  const [start, setStart] = useState("08:00");
-  const [end, setEnd] = useState("09:30");
+  const info = SERIES[series];
+  // The group's usual day and time are filled in, so adding a day is a park
+  // and a tap. Everything can still be changed.
+  const [date, setDate] = useState(() => nextOpenDate(series, days.map((d) => d.starts_at)));
+  const [start, setStart] = useState(info.start);
+  const [end, setEnd] = useState(info.end ?? "");
   const [location, setLocation] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -45,12 +50,13 @@ export function PopupDaysPanel({ days }: { days: PopupDay[] }) {
     if (!date) return setError("Pick a date.");
     startTransition(async () => {
       const res = await createPopupDay({
+        series,
         starts_at: new Date(`${date}T${start}`).toISOString(),
         ends_at: end ? new Date(`${date}T${end}`).toISOString() : null,
         location,
       });
       if (res.error) return setError(res.error);
-      setDate("");
+      setDate(nextOpenDate(series, [...days.map((d) => d.starts_at), new Date(`${date}T${start}`).toISOString()]));
       setLocation("");
       router.refresh();
     });
@@ -62,11 +68,11 @@ export function PopupDaysPanel({ days }: { days: PopupDay[] }) {
     <div className="flex flex-col gap-5">
       {next ? (
         <section className="rounded-2xl bg-forest-deep p-5 text-bone shadow-[var(--shadow-card)]">
-          <p className="eyebrow text-[color:var(--color-cream)]">Next pop-up</p>
+          <p className="eyebrow text-[color:var(--color-cream)]">{info.kids ? `Next ${info.label}` : "Next pop-up"}</p>
           <p className="mt-1 font-[family-name:var(--font-display)] text-[26px] leading-tight">{dayLabel(next.starts_at)}</p>
           <p className="mt-1 text-[14px] text-bone/80">
             {timeLabel(next.starts_at, next.ends_at)}
-            {next.location ? ` · ${next.location}` : ""}
+            {next.location ? `, ${next.location}` : ""}
           </p>
           <Link
             href={`/fitness/popup/${next.id}`}
@@ -83,7 +89,7 @@ export function PopupDaysPanel({ days }: { days: PopupDay[] }) {
           <h2 className="font-[family-name:var(--font-display)] text-[17px] text-forest-deep">The season</h2>
         </div>
         {days.length === 0 ? (
-          <p className="p-5 text-[13.5px] text-[color:var(--color-text-muted)]">No pop-up days yet. Add the first one below.</p>
+          <p className="p-5 text-[13.5px] text-[color:var(--color-text-muted)]">No days yet. Add the first one below.</p>
         ) : (
           <ul className="flex flex-col divide-y divide-[color:var(--border-hair)]">
             {days.map((d) => {
@@ -98,7 +104,7 @@ export function PopupDaysPanel({ days }: { days: PopupDay[] }) {
                       <span className="block text-[14.5px] text-forest-deep">{dayLabel(d.starts_at)}</span>
                       <span className="block text-[12.5px] text-[color:var(--color-text-muted)]">
                         {timeLabel(d.starts_at, d.ends_at)}
-                        {d.location ? ` · ${d.location}` : ""}
+                        {d.location ? `, ${d.location}` : ""}
                       </span>
                     </span>
                     <span className="flex shrink-0 items-center gap-2 text-[12.5px] text-[color:var(--color-text-muted)]">
@@ -116,14 +122,31 @@ export function PopupDaysPanel({ days }: { days: PopupDay[] }) {
       <form onSubmit={add} className="rounded-2xl border border-[color:var(--border-hair)] bg-card p-5 shadow-[var(--shadow-card)]">
         <div className="flex items-center gap-2 text-forest-deep">
           <CalendarPlus size={18} aria-hidden="true" />
-          <h2 className="font-[family-name:var(--font-display)] text-[17px]">Add a pop-up day</h2>
+          <h2 className="font-[family-name:var(--font-display)] text-[17px]">Add a {info.kids ? `${info.label} day` : "pop-up day"}</h2>
         </div>
-        <div className="mt-4 grid gap-3 sm:grid-cols-4">
-          <input className={field} type="date" aria-label="Date" value={date} onChange={(e) => setDate(e.target.value)} />
-          <input className={field} type="time" aria-label="Start" value={start} onChange={(e) => setStart(e.target.value)} />
-          <input className={field} type="time" aria-label="End" value={end} onChange={(e) => setEnd(e.target.value)} />
-          <input className={field} placeholder="Location (optional)" value={location} onChange={(e) => setLocation(e.target.value)} />
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <label className="col-span-2 flex flex-col gap-1.5 sm:col-span-1">
+            <span className={labelText}>Date</span>
+            <input className={field} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className={labelText}>Starts</span>
+            <input className={field} type="time" value={start} onChange={(e) => setStart(e.target.value)} />
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className={labelText}>Ends (optional)</span>
+            <input className={field} type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
+          </label>
+          <label className="col-span-2 flex flex-col gap-1.5 sm:col-span-1">
+            <span className={labelText}>{info.kids ? "Park" : "Location"} (optional)</span>
+            <input className={field} value={location} onChange={(e) => setLocation(e.target.value)} />
+          </label>
         </div>
+        {info.kids ? (
+          <p className="mt-2 text-[12.5px] text-[color:var(--color-text-muted)]">
+            The park is only shared by email. It never shows on a public page.
+          </p>
+        ) : null}
         <div className="mt-3 flex items-center gap-3">
           <button
             type="submit"

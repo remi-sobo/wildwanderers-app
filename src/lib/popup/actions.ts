@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getSessionProfile } from "@/lib/auth/get-profile";
+import { isSeries, type Series } from "@/lib/popup/series";
 
 // The roll call's write path. Every action re-checks the owner (a hidden
 // button is not a permission); owner RLS and the same-org trigger behind it
@@ -30,12 +31,14 @@ function refresh(dayId?: string) {
 }
 
 export async function createPopupDay(input: {
+  series: Series;
   starts_at: string;
   ends_at: string | null;
   location: string;
 }): Promise<PopupResult> {
   const ctx = await ownerContext();
   if (!ctx) return { error: "You are signed out." };
+  if (!isSeries(input.series)) return { error: "Pick a group." };
   const start = new Date(input.starts_at);
   if (Number.isNaN(start.getTime())) return { error: "Pick a date and start time." };
   const end = input.ends_at ? new Date(input.ends_at) : null;
@@ -44,6 +47,7 @@ export async function createPopupDay(input: {
   const supabase = await createClient();
   const { error } = await supabase.from("popup_days").insert({
     org_id: ctx.orgId,
+    series: input.series,
     starts_at: start.toISOString(),
     ends_at: end ? end.toISOString() : null,
     location: input.location.trim() || null,
