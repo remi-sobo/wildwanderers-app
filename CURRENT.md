@@ -4,6 +4,11 @@ A running log of where the build is. Update it at the end of every work session,
 newest at the top. This is the fast answer to "where are we."
 
 ## Status
+What's new card, 2026-12-27 (specs/whats-new.md, Remi's ask): the owner and
+coaches get a small card that offers a refresh when an update goes live, and
+says what is new after it or at the next sign in. Notes are written by hand in
+src/lib/whats-new/notes.ts. No migration.
+
 Kids pop-ups phases 2 to 5, 2026-12-27 (PR on claude/project-thread-gy8qnv,
 spec specs/kids-popups.md, approved Dec 10). Every pop-up day has a group:
 Sunday, Kids 3 to 5, Kids K to 2nd. On a kids day Gabe can open a draft
@@ -14,8 +19,8 @@ program forms no longer show the pop-up waivers.
 **Deploy order: apply all five 20261227 migrations before merging**, file
 000003 on its own before 000004 (a new enum value cannot be used in the
 transaction that adds it). Live code keeps working with them; the new code
-breaks without them. NOT applied to production yet. After: run the Supabase
-security advisor, and open each kids page once against the real database.
+breaks without them. All five applied to production Dec 27 on
+Remi's yes, PR 46 merged after, and the security advisor shows nothing new.
 Checked: unit tests, npm run test:rls (kids_popups.test.sql), types, build,
 and the screens at 390px and 1280px against a stand-in API with made-up
 rows, not a real Supabase.

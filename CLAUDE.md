@@ -98,6 +98,8 @@ recharts for graphs, next-pwa for install, Vercel. GitHub under remi-sobo.
   current ring.
 - Phased. One change per commit, reversible, with a clear message.
 - Diagnose before repair. Test before trust.
+- Something the owner or a coach would notice: add a note to
+  `src/lib/whats-new/notes.ts` in the same PR, so the What's new card names it.
 - `npm run build` and the type check pass before every commit. Keep it green.
 - Show the plan and the diff before committing. Ask when unsure. Do not guess at
   a schema detail; read the reference migrations.
