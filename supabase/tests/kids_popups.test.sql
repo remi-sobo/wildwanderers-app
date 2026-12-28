@@ -125,7 +125,7 @@ do $$
 declare r text; fn text;
 begin
   foreach r in array array['anon', 'authenticated'] loop
-    foreach fn in array array['popup_waiver_for_token(text)', 'popup_open_waiver(uuid, text)', 'popup_series_ages(text)',
+    foreach fn in array array['popup_waiver_for_token(text)', 'popup_open_waiver(uuid, text, timestamptz)', 'popup_series_ages(text)',
       'sign_popup_waiver(text, text, text, text, int, text, text, boolean, text, text, text, boolean, text, text)'] loop
       assert not has_function_privilege(r, 'public.' || fn, 'execute'), format('8: %s cannot run %s', r, fn);
     end loop;
@@ -191,5 +191,27 @@ begin
   assert not has_table_privilege('anon', 'popup_rsvps', 'select'), '10: anon reads nothing';
   assert not has_function_privilege('anon', 'public.record_popup_rsvp(uuid, uuid, boolean, int)', 'execute'), '10: anon cannot answer directly';
   assert not has_function_privilege('authenticated', 'public.record_popup_rsvp(uuid, uuid, boolean, int)', 'execute'), '10: nor can a signed-in user';
+end $$;
+rollback;
+
+-- ── 11. A waiver must still hold on the day, not just today ─
+begin;
+update forms set valid_through = current_date + 2 where org_id = 'a0000000-0000-0000-0000-00000000000a' and kind = 'popup_waiver';
+do $$ begin
+  assert (select count(*) from public.popup_waiver_for_token('tok-sun')) = 1, '11: open for a day it covers';
+  update popup_days set starts_at = now() + interval '10 days' where sign_token = 'tok-sun';
+  assert (select count(*) from public.popup_waiver_for_token('tok-sun')) = 0, '11: closed for a day past its end';
+  assert pg_temp.sign('tok-sun', 'Ann Early', null, null)->>'error' = 'no_waiver', '11: and it cannot be signed';
+end $$;
+rollback;
+
+-- ── 12. A parent and kid with one name stay two people ──────
+begin;
+do $$ begin
+  assert (pg_temp.sign('tok-sun', 'Sam Same', null, null)->>'ok')::boolean, '12: the parent signs';
+  assert (pg_temp.sign('tok-sun', 'Sam Same', 12, 'Sam Same')->>'ok')::boolean, '12: the kid signs';
+  assert (pg_temp.sign('tok-sun', 'sam same', 13, 'Sam Same')->>'ok')::boolean, '12: the kid again, a year on';
+  assert (select array_agg(age_if_minor order by age_if_minor) from popup_guests where lower(full_name) = 'sam same') = array[13, null]::int[],
+         '12: one adult, one kid';
 end $$;
 rollback;

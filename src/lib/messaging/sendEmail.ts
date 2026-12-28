@@ -6,6 +6,7 @@ import { baseUrl, renderEmail } from "@/lib/messaging/render";
 import { signUnsubscribeToken } from "@/lib/messaging/unsubscribe-token";
 import { seriesForAudience, type Audience } from "@/lib/messaging/audiences";
 import { carriesRsvp } from "@/lib/popup/rsvp";
+import { parkEmailProblem } from "@/lib/popup/park-email";
 import { signRsvpToken } from "@/lib/popup/rsvp-token";
 import type { Series } from "@/lib/popup/series";
 import { findPlaceholder } from "@/lib/messaging/zone-time";
@@ -257,7 +258,7 @@ type MessageRow = {
   sent_at: string | null;
   updated_at: string;
   popup_day_id: string | null;
-  popup_day: { series: Series } | null;
+  popup_day: { series: Series; starts_at: string; ends_at: string | null; location: string | null } | null;
 };
 
 export async function sendMessage(
@@ -274,7 +275,7 @@ export async function sendMessage(
 
   const { data: found } = await admin
     .from("outbound_messages")
-    .select("id, org_id, channel, audience, custom_contacts, subject, body, status, sent_at, updated_at, popup_day_id, popup_day:popup_days(series)")
+    .select("id, org_id, channel, audience, custom_contacts, subject, body, status, sent_at, updated_at, popup_day_id, popup_day:popup_days(series, starts_at, ends_at, location)")
     .eq("id", messageId)
     .maybeSingle();
   const message = found as unknown as MessageRow | null;
@@ -289,6 +290,14 @@ export async function sendMessage(
   // whether a person pressed send or the schedule came due.
   const blank = findPlaceholder(message.subject, message.body);
   if (blank) return outcome("failed", `There is still a blank to fill in: ${blank}`);
+
+  const hasRsvp = carriesRsvp(message.audience, message.popup_day?.series ?? null);
+  const stale = parkEmailProblem(
+    message.body,
+    message.popup_day,
+    hasRsvp && (message.audience !== "custom" || message.custom_contacts.every((c) => c.type === "subscriber")),
+  );
+  if (stale) return outcome("failed", stale);
 
   // Claim it. Whoever moves the row to 'sending' first sends; a racing run
   // finds nothing to claim and stops. A run that died mid-send is picked back
@@ -330,7 +339,7 @@ export async function sendMessage(
   } catch {
     return handBack();
   }
-  const rsvpDayId = carriesRsvp(message.audience, message.popup_day?.series ?? null) ? message.popup_day_id : null;
+  const rsvpDayId = hasRsvp ? message.popup_day_id : null;
   const inPlan = new Set(plan.map((p) => p.email));
   if (!retrying) {
     if (!resuming) {

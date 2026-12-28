@@ -9,7 +9,8 @@
 --                          confirms; a change is this one function (and its
 --                          mirror in src/lib/popup/series.ts).
 --   * popup_open_waiver    the waiver a group signs, only when it is ready:
---                          active, in date, and not placeholder text.
+--                          active, still good on the day itself, and not
+--                          placeholder text.
 --   * age_if_minor         widens to 2 to 17. The group's rule is checked in
 --                          the signing function, not on the column.
 --   * popup_waiver_for_token also returns the group, so the page can ask
@@ -47,8 +48,14 @@ alter table popup_guests drop constraint popup_guests_age_if_minor_check;
 alter table popup_guests add constraint popup_guests_age_if_minor_check
   check (age_if_minor between 2 and 17);
 
+-- A parent and a kid can share a name, and always share the parent's email.
+-- They are two people: an adult and a minor never merge into one guest.
+drop index popup_guests_org_email_name_idx;
+create unique index popup_guests_org_email_name_idx
+  on popup_guests (org_id, lower(email), lower(full_name), (age_if_minor is null));
+
 -- ── The waiver a group signs, when it is ready ────────────
-create or replace function public.popup_open_waiver(p_org uuid, p_series text)
+create or replace function public.popup_open_waiver(p_org uuid, p_series text, p_day timestamptz)
 returns setof forms
 language sql stable security definer
 set search_path = pg_catalog, public
@@ -57,11 +64,11 @@ as $$
   where f.org_id = p_org
     and f.kind = (case when p_series = 'popup_sunday' then 'popup_waiver' else 'kids_popup_waiver' end)::form_kind
     and f.is_active
-    and (f.valid_through is null or f.valid_through >= (now() at time zone 'America/Los_Angeles')::date)
+    and (f.valid_through is null or f.valid_through >= (p_day at time zone 'America/Los_Angeles')::date)
     and btrim(coalesce(f.body, '')) <> ''
     and f.body not like '[PLACEHOLDER%';
 $$;
-revoke execute on function public.popup_open_waiver(uuid, text) from public, anon, authenticated;
+revoke execute on function public.popup_open_waiver(uuid, text, timestamptz) from public, anon, authenticated;
 
 -- ── What the signing page shows ───────────────────────────
 -- A new column changes the return type, so the function is dropped and made
@@ -74,7 +81,7 @@ set search_path = pg_catalog, public
 as $$
   select d.starts_at, f.title, f.body, f.version, f.valid_through, d.series
   from popup_days d
-  cross join lateral public.popup_open_waiver(d.org_id, d.series) f
+  cross join lateral public.popup_open_waiver(d.org_id, d.series, d.starts_at) f
   where d.sign_token = p_token
     and coalesce(d.ends_at, d.starts_at + interval '3 hours') + interval '12 hours' > now();
 $$;
@@ -123,7 +130,7 @@ begin
   v_kids := v_day.series <> 'popup_sunday';
   v_ages := public.popup_series_ages(v_day.series);
 
-  select * into v_form from public.popup_open_waiver(v_day.org_id, v_day.series);
+  select * into v_form from public.popup_open_waiver(v_day.org_id, v_day.series, v_day.starts_at);
   if v_form.id is null then return jsonb_build_object('ok', false, 'error', 'no_waiver'); end if;
 
   if v_name = '' or length(v_name) > 120
@@ -173,7 +180,7 @@ begin
 
   insert into popup_guests (org_id, full_name, email, phone, age_if_minor, subscriber_id)
   values (v_day.org_id, v_name, v_email, nullif(btrim(coalesce(p_phone, '')), ''), p_age_if_minor, v_sub_id)
-  on conflict (org_id, (lower(email)), (lower(full_name))) do update
+  on conflict (org_id, (lower(email)), (lower(full_name)), (age_if_minor is null)) do update
     set phone = coalesce(excluded.phone, popup_guests.phone),
         age_if_minor = excluded.age_if_minor,
         subscriber_id = coalesce(popup_guests.subscriber_id, excluded.subscriber_id)

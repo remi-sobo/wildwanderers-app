@@ -38,11 +38,35 @@ export function parkDraft(day: PopupDayFacts, signature: string): { subject: str
       `The park: ${day.location ?? "[the park]"}`,
       "What to bring: [what to bring]",
       "A parent or guardian stays for the whole session.",
-      "Tap the button below to tell us how many kids are coming.",
+      TAP_LINE,
       "See you out there.",
       signature,
     ].join("\n\n"),
   };
+}
+
+const TAP_LINE = "Tap the button below to tell us how many kids are coming.";
+
+// Why an email about a pop-up day cannot go out as written, or null. Checked
+// when it sends, so a scheduled one is held if the park moved, the day was
+// removed, or someone would be told to tap a button their copy does not have.
+export function parkEmailProblem(
+  body: string,
+  day: { location: string | null; starts_at: string; ends_at: string | null } | null,
+  everyoneGetsButton: boolean,
+  now: Date = new Date(),
+): string | null {
+  if (day) {
+    const end = day.ends_at ? new Date(day.ends_at).getTime() : new Date(day.starts_at).getTime() + 3600_000;
+    if (end <= now.getTime()) return "That pop-up day is over. Start a new email instead.";
+    if (!namesThePark(body, day.location)) {
+      return "The message does not name the park on that day. The park may have changed. Fix it, then send.";
+    }
+  }
+  if (/\bbutton below\b/i.test(body) && !everyoneGetsButton) {
+    return "The message says to tap the button below, but not everyone it goes to gets one. Take that line out, or send it to the group for that day.";
+  }
+  return null;
 }
 
 // Whether the email still names the park on the day, so a park changed after

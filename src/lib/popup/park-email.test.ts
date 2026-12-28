@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { findPlaceholder } from "@/lib/messaging/zone-time";
-import { namesThePark, parkDraft } from "./park-email";
+import { namesThePark, parkDraft, parkEmailProblem } from "./park-email";
 
 const day = {
   series: "kids_3to5" as const,
@@ -34,5 +34,24 @@ describe("namesThePark", () => {
     expect(namesThePark(body, "test park, by the big oak ")).toBe(true);
     expect(namesThePark(body, "Another Park")).toBe(false);
     expect(namesThePark(body, null)).toBe(false);
+  });
+});
+
+describe("parkEmailProblem", () => {
+  const { body } = parkDraft(day, "Test Org");
+  const before = new Date("2027-01-05T00:00:00Z");
+  it("lets a current email go to the day's own group", () => {
+    expect(parkEmailProblem(body, day, true, before)).toBeNull();
+  });
+  it("holds it when the park moved, the day passed, or the day was removed", () => {
+    expect(parkEmailProblem(body, { ...day, location: "Other Park" }, true, before)).toMatch(/park/);
+    expect(parkEmailProblem(body, day, true, new Date("2027-01-08T00:00:00Z"))).toMatch(/over/);
+    expect(parkEmailProblem(body, null, false, before)).toMatch(/button/);
+  });
+  it("holds it when some people would get no button", () => {
+    expect(parkEmailProblem(body, day, false, before)).toMatch(/button/);
+  });
+  it("leaves every other email alone", () => {
+    expect(parkEmailProblem("Hello all", null, false, before)).toBeNull();
   });
 });

@@ -102,6 +102,7 @@ async function guestForSubscriber(
     .select("id, subscriber_id")
     .ilike("email", exact(sub.email as string))
     .ilike("full_name", exact(name))
+    .is("age_if_minor", null)
     .maybeSingle();
   if (existing) {
     if (!existing.subscriber_id) {
@@ -314,6 +315,8 @@ export async function addWalkUp(dayId: string, input: WalkUpInput): Promise<Popu
     .select("id")
     .ilike("email", exact(email))
     .ilike("full_name", exact(name))
+    // A parent and kid can share a name. They are two people.
+    .filter("age_if_minor", age === null ? "is" : "not.is", null)
     .maybeSingle();
   let guestId = existing?.id as string | undefined;
   // Kids have birthdays: keep the age they gave today.
@@ -395,14 +398,21 @@ export async function saveWaiver(series: Series, input: WaiverInput): Promise<Po
   const current = data as WaiverForm | null;
   const changed = !current || body !== (current.body ?? "").trim() || validThrough !== current.valid_through;
   const row = { title, body, valid_through: validThrough, is_active: true, updated_at: new Date().toISOString() };
-  const { error } = current
+  // The update only lands on the version we read. No row back means someone
+  // else saved first, and this text did not go in.
+  const { data: saved, error } = current
     ? await supabase
         .from("forms")
         .update({ ...row, version: changed ? current.version + 1 : current.version })
         .eq("id", current.id)
         .eq("version", current.version)
-    : await supabase.from("forms").insert({ ...row, org_id: ctx.orgId, kind: waiverKind(series), is_required: false });
+        .select("id")
+    : await supabase
+        .from("forms")
+        .insert({ ...row, org_id: ctx.orgId, kind: waiverKind(series), is_required: false })
+        .select("id");
   if (error) return { error: "The waiver did not save. Try again." };
+  if (!saved || saved.length === 0) return { error: "The waiver changed in another window. Refresh, then save again." };
   void auditLog({
     actorId: ctx.userId,
     orgId: ctx.orgId,

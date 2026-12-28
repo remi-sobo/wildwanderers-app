@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireOwner } from "@/lib/auth/require-owner";
 import { auditLog } from "@/lib/audit/log";
 import { countRsvps, type RsvpCount } from "@/lib/popup/rsvp";
-import { fitsSeries, SERIES, type Series } from "@/lib/popup/series";
+import { fitsSeries, SERIES, SERIES_KEYS, type Series } from "@/lib/popup/series";
 import { holdsOn, isWaiverReady, waiverKind, type WaiverForm } from "@/lib/popup/waiver";
 
 // The pop-up roll call (specs/popup-roll-call.md). Owner-only reads; owner
@@ -109,6 +109,25 @@ export type RollCall = {
 
 const DEFAULT_APP_URL = "https://app.wildwanderers.life";
 
+// Which kids groups each family is signed up for, and each kid has come to.
+async function kidsGroupsKnown(supabase: Awaited<ReturnType<typeof createClient>>) {
+  const keys = SERIES_KEYS.filter((k) => SERIES[k].kids);
+  const [{ data: lists }, { data: came }] = await Promise.all([
+    supabase.from("list_memberships").select("list_key, library_subscribers!inner(email)").in("list_key", keys),
+    supabase.from("popup_attendance").select("guest_id, popup_days!inner(series)").in("popup_days.series", keys),
+  ]);
+  const byEmail = new Map<string, Series[]>();
+  for (const m of (lists ?? []) as unknown as { list_key: Series; library_subscribers: { email: string } }[]) {
+    const email = m.library_subscribers.email.toLowerCase();
+    byEmail.set(email, [...(byEmail.get(email) ?? []), m.list_key]);
+  }
+  const byGuest = new Map<string, Series[]>();
+  for (const a of (came ?? []) as unknown as { guest_id: string; popup_days: { series: Series } }[]) {
+    byGuest.set(a.guest_id, [...(byGuest.get(a.guest_id) ?? []), a.popup_days.series]);
+  }
+  return { byEmail, byGuest };
+}
+
 export async function getRollCall(dayId: string): Promise<RollCall | null> {
   const { userId, profile } = await requireOwner();
   const supabase = await createClient();
@@ -123,7 +142,7 @@ export async function getRollCall(dayId: string): Promise<RollCall | null> {
   const series = day.series as Series;
   const { kids } = SERIES[series];
 
-  const [form, { data: subs }, { data: guests }, { data: att }, { data: answers }] = await Promise.all([
+  const [form, { data: subs }, { data: guests }, { data: att }, { data: answers }, elsewhere] = await Promise.all([
     getWaiverForm(series),
     supabase
       .from("list_memberships")
@@ -135,6 +154,7 @@ export async function getRollCall(dayId: string): Promise<RollCall | null> {
       .from("popup_rsvps")
       .select("status, kids_count, library_subscribers!inner(id, email, name, phone)")
       .eq("popup_day_id", dayId),
+    kids ? kidsGroupsKnown(supabase) : null,
   ]);
 
   // Only a signature on the current version counts, and only through the date
@@ -164,7 +184,7 @@ export async function getRollCall(dayId: string): Promise<RollCall | null> {
 
   type G = { id: string; full_name: string; email: string; phone: string | null; age_if_minor: number | null; subscriber_id: string | null };
   // This group's people: whoever fits its ages, plus anyone already marked.
-  const guestRows = ((guests ?? []) as G[]).filter((g) => fitsSeries(g.age_if_minor, series) || attendance.has(g.id));
+  const fitting = ((guests ?? []) as G[]).filter((g) => fitsSeries(g.age_if_minor, series) || attendance.has(g.id));
   type S = { id: string; email: string; name: string | null; phone: string | null };
   const subRows = ((subs ?? []) as unknown as { library_subscribers: S }[]).map((m) => m.library_subscribers).filter(Boolean);
   // Families: the list, plus anyone who answered without being on it.
@@ -174,6 +194,14 @@ export async function getRollCall(dayId: string): Promise<RollCall | null> {
   const answerByEmail = new Map(
     answerRows.map((r) => [r.library_subscribers.email.toLowerCase(), { going: r.status === "going", kids: r.kids_count }]),
   );
+
+  // The kids groups share an age (5), so a kid whose family only does the
+  // other group stays off this roll.
+  const guestRows = fitting.filter((g) => {
+    if (!elsewhere || attendance.has(g.id) || familyByEmail.has(g.email.toLowerCase())) return true;
+    const groups = new Set([...(elsewhere.byEmail.get(g.email.toLowerCase()) ?? []), ...(elsewhere.byGuest.get(g.id) ?? [])]);
+    return groups.size === 0 || groups.has(series);
+  });
 
   const rows: RollRow[] = guestRows.map((g) => {
     const a = attendance.get(g.id);
