@@ -53,7 +53,6 @@ export const NOTES: Note[] = [
 ];
 
 const SHOWN_FOR_DAYS = 14;
-const MOST_AT_ONCE = 3;
 
 // The recent notes this person may read. Only the owner and coaches get any.
 export function notesFor(role: string | undefined, notes: Note[] = NOTES, now: number = Date.now()): ShownNote[] {
@@ -61,6 +60,5 @@ export function notesFor(role: string | undefined, notes: Note[] = NOTES, now: n
   return notes
     .filter((n) => now - Date.parse(n.date) < SHOWN_FOR_DAYS * 86_400_000)
     .filter((n) => !n.ownerOnly || role === "owner")
-    .slice(0, MOST_AT_ONCE)
     .map(({ id, title, body, link }) => ({ id, title, body, link }));
 }

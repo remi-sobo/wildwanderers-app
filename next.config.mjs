@@ -9,6 +9,18 @@ import withPWAInit from "@ducanh2912/next-pwa";
 const withPWA = withPWAInit({
   dest: "public",
   disable: process.env.NODE_ENV === "development",
+  // The version check must reach the server or fail. An old cached answer
+  // would offer a refresh that is not there.
+  extendDefaultRuntimeCaching: true,
+  workboxOptions: {
+    runtimeCaching: [
+      {
+        urlPattern: ({ sameOrigin, url }) => sameOrigin && url.pathname === "/api/whats-new",
+        handler: "NetworkOnly",
+        options: { cacheName: "whats-new" },
+      },
+    ],
+  },
 });
 
 // The version an open page compares itself with (specs/whats-new.md): a

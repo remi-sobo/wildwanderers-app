@@ -15,6 +15,10 @@ const EVERY_MS = 5 * 60_000;
 // Coming back to the tab asks too, but not on every glance.
 const AT_MOST_MS = 60_000;
 
+// The rest show once these are answered, so none is skipped unread.
+const MOST_AT_ONCE = 3;
+
+const LATER_KEY = "ww_whats_new_later";
 const seenKey = (userId: string) => `ww_whats_new:${userId}`;
 
 // The note ids this browser has shown, or none when storage is off.
@@ -40,7 +44,14 @@ export function WhatsNew({ userId, notes }: { userId: string; notes: ShownNote[]
   const [refreshing, setRefreshing] = useState(false);
   const asked = useRef(0);
 
-  useEffect(() => setSeen(readSeen(userId)), [userId]);
+  useEffect(() => {
+    setSeen(readSeen(userId));
+    try {
+      setLater(window.sessionStorage.getItem(LATER_KEY) ?? "");
+    } catch {
+      // Storage is off: Later lasts until the next page.
+    }
+  }, [userId]);
 
   useEffect(() => {
     asked.current = Date.now();
@@ -64,8 +75,8 @@ export function WhatsNew({ userId, notes }: { userId: string; notes: ShownNote[]
     };
   }, []);
 
-  function gotIt() {
-    const ids = [...new Set([...readSeen(userId), ...notes.map((n) => n.id)])].slice(-50);
+  function markSeen(shown: ShownNote[]) {
+    const ids = [...new Set([...readSeen(userId), ...shown.map((n) => n.id)])].slice(-50);
     try {
       window.localStorage.setItem(seenKey(userId), JSON.stringify(ids));
     } catch {
@@ -74,9 +85,18 @@ export function WhatsNew({ userId, notes }: { userId: string; notes: ShownNote[]
     setSeen(ids);
   }
 
-  const fresh = seen ? notes.filter((n) => !seen.includes(n.id)) : [];
+  function askLater(build: string) {
+    try {
+      window.sessionStorage.setItem(LATER_KEY, build);
+    } catch {
+      // Same as above.
+    }
+    setLater(build);
+  }
+
+  const fresh = seen ? notes.filter((n) => !seen.includes(n.id)).slice(0, MOST_AT_ONCE) : [];
   const update = live && live.build && live.build !== MINE && live.build !== later ? live : null;
-  const coming = update && seen ? update.notes.filter((n) => !seen.includes(n.id)) : [];
+  const coming = update && seen ? update.notes.filter((n) => !seen.includes(n.id)).slice(0, MOST_AT_ONCE) : [];
 
   return (
     // Always here, so a screen reader hears the card arrive. It sits above the
@@ -107,7 +127,7 @@ export function WhatsNew({ userId, notes }: { userId: string; notes: ShownNote[]
             >
               {refreshing ? "Refreshing" : "Refresh"}
             </button>
-            <button type="button" onClick={() => setLater(update.build)} className={quiet}>
+            <button type="button" onClick={() => askLater(update.build)} className={quiet}>
               Later
             </button>
           </div>
@@ -122,7 +142,7 @@ export function WhatsNew({ userId, notes }: { userId: string; notes: ShownNote[]
                 {n.link ? (
                   <Link
                     href={n.link.href}
-                    onClick={gotIt}
+                    onClick={() => markSeen([n])}
                     className="inline-flex min-h-11 items-center font-semibold text-forest underline underline-offset-4"
                   >
                     {n.link.label}
@@ -132,7 +152,7 @@ export function WhatsNew({ userId, notes }: { userId: string; notes: ShownNote[]
             ))}
           </ul>
           <div className="shrink-0 pt-1">
-            <button type="button" onClick={gotIt} className={primary}>
+            <button type="button" onClick={() => markSeen(fresh)} className={primary}>
               Got it
             </button>
           </div>
