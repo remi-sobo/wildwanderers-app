@@ -96,7 +96,7 @@ describe("renderEmail", () => {
     expect(out.html).toContain('<a href="https://app.test/unsubscribe/tok"');
     expect(out.html.indexOf("Unsubscribe")).toBeLessThan(out.html.indexOf("Strong hands, soft hearts."));
     expect(out.html).toContain(">wildwanderers.life</a>");
-    expect(out.text).toContain("Unsubscribe: https://app.test/unsubscribe/tok\nStrong hands, soft hearts. · wildwanderers.life");
+    expect(out.text).toContain("Unsubscribe: https://app.test/unsubscribe/tok\nStrong hands, soft hearts. | wildwanderers.life");
     expect(siteLabel("https://wildwanderers.life/")).toBe("wildwanderers.life");
   });
 });

@@ -273,7 +273,7 @@ export function MessageComposer({
                         />
                         <span className="min-w-0 truncate">
                           {p.label}
-                          {p.label !== p.email ? <span className="text-[color:var(--color-text-muted)]"> · {p.email}</span> : null}
+                          {p.label !== p.email ? <span className="text-[color:var(--color-text-muted)]">, {p.email}</span> : null}
                         </span>
                       </label>
                     ))}
@@ -286,7 +286,7 @@ export function MessageComposer({
 
         <p className="mt-4 text-[14px] font-medium text-forest-deep" aria-live="polite">
           {count
-            ? `${willGet} will get this · ${count.unsubscribedSkipped} unsubscribed skipped${count.held > 0 ? ` · ${count.held} held by test mode` : ""}`
+            ? `${willGet} will get this, ${count.unsubscribedSkipped} unsubscribed skipped${count.held > 0 ? `, ${count.held} held by test mode` : ""}`
             : "The list could not be counted just now. Reload the page to try again."}
         </p>
         {(audience === "clients" || audience === "custom") && clientsWithoutEmail > 0 ? (

@@ -1,6 +1,7 @@
 # Spec: Kids pop-ups in the app (groups, weekly park email, RSVP, roll call)
 
-Status: **draft 2026-12-10, waiting on Remi's approval.** No code until then.
+Status: **approved by Remi 2026-12-10.** Phase 1 is live. Phases 2 to 5 are
+built (2026-12-27) and wait on their migrations and Gabe's answers below.
 
 ## Problem statement
 
@@ -162,6 +163,8 @@ date, or count is invented.
    headcount helps. It is the last phase, so it can be cut without
    touching the rest.
 3. **K to 2nd ages.** Is it ages 5 to 8, or by grade only?
+   Built with 5 to 8 as a working default until Gabe answers
+   (`src/lib/popup/series.ts` and `popup_series_ages`, change both).
 4. **Bring-a-friend for kids?** The adult offer is "bring two friends and
    yours is free". Default for kids: off.
 5. **Who takes roll?** Today roll call is owner-only (Gabe and Sara). If

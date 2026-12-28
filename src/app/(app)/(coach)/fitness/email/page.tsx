@@ -27,7 +27,7 @@ function detailLine(m: MessageSummary): string {
   if (m.status === "sent") {
     const parts = [`${m.tally.sent} sent`, `${m.tally.opened} opened`];
     if (m.tally.failed > 0) parts.push(`${m.tally.failed} ${m.tally.failed === 1 ? "failure" : "failures"}`);
-    return `${m.sent_at ? `${formatInZone(m.sent_at)} · ` : ""}${parts.join(" · ")}`;
+    return `${m.sent_at ? `${formatInZone(m.sent_at)}, ` : ""}${parts.join(", ")}`;
   }
   if (m.status === "scheduled" && m.scheduled_for) return `Goes out ${formatInZone(m.scheduled_for)}`;
   if (m.status === "sending") return "Going out now";

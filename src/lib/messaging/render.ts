@@ -102,14 +102,14 @@ ${paragraphs}${rsvp}
         </td></tr>
         <tr><td style="padding:16px 12px 8px 12px;border-top:1px solid #E7D9BF;font-family:${FONT};font-size:12px;line-height:1.6;color:${BARK};">
           <a href="${escapeHtml(input.unsubscribeUrl)}" style="color:${BARK};">Unsubscribe</a><br />
-          ${escapeHtml(FOOTER_TAGLINE)} · <a href="${escapeHtml(input.siteUrl)}" style="color:${BARK};">${escapeHtml(label)}</a>
+          ${escapeHtml(FOOTER_TAGLINE)} | <a href="${escapeHtml(input.siteUrl)}" style="color:${BARK};">${escapeHtml(label)}</a>
         </td></tr>
       </table>
     </td></tr>
   </table>
 </body></html>`;
 
-  const text = `${body}\n\n${input.rsvpUrl ? `${RSVP_LABEL}: ${input.rsvpUrl}\n\n` : ""}--\nUnsubscribe: ${input.unsubscribeUrl}\n${FOOTER_TAGLINE} · ${label}\n`;
+  const text = `${body}\n\n${input.rsvpUrl ? `${RSVP_LABEL}: ${input.rsvpUrl}\n\n` : ""}--\nUnsubscribe: ${input.unsubscribeUrl}\n${FOOTER_TAGLINE} | ${label}\n`;
 
   return { html, text };
 }
