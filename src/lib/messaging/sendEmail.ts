@@ -4,6 +4,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { auditLog } from "@/lib/audit/log";
 import { baseUrl, renderEmail } from "@/lib/messaging/render";
 import { signUnsubscribeToken } from "@/lib/messaging/unsubscribe-token";
+import { seriesForAudience, type Audience } from "@/lib/messaging/audiences";
+import type { Series } from "@/lib/popup/series";
 import { findPlaceholder } from "@/lib/messaging/zone-time";
 import {
   countPlan,
@@ -50,7 +52,6 @@ const DEFAULT_APP_URL = "https://app.wildwanderers.life";
 const DEFAULT_SITE_URL = "https://wildwanderers.life";
 const SENT_STATUSES = ["sent", "delivered", "opened"];
 
-export type Audience = "popup_list" | "clients" | "custom";
 export type CustomContact = { type: "subscriber" | "client"; id: string };
 
 type Config = {
@@ -148,16 +149,19 @@ async function clientContacts(admin: Admin, orgId: string, onlyIds: string[] | n
   });
 }
 
-async function subscriberContacts(admin: Admin, orgId: string, onlyIds: string[] | null): Promise<Contact[]> {
-  let ids = onlyIds;
-  if (!ids) {
-    // The pop-up list is everyone on the Sunday list (list_memberships),
-    // whichever door they first came through.
+// Subscribers by id, or everyone on one pop-up group's list.
+async function subscriberContacts(admin: Admin, orgId: string, from: { ids: string[] } | { list: Series }): Promise<Contact[]> {
+  let ids: string[];
+  if ("ids" in from) {
+    ids = from.ids;
+  } else {
+    // A group's list is its list_memberships, whichever door each person
+    // first came through.
     const { data, error } = await admin
       .from("list_memberships")
       .select("subscriber_id")
       .eq("org_id", orgId)
-      .eq("list_key", "popup_sunday");
+      .eq("list_key", from.list);
     if (error) throw new ListReadError("the subscriber list");
     ids = ((data ?? []) as { subscriber_id: string }[]).map((m) => m.subscriber_id);
     if (ids.length === 0) return [];
@@ -175,13 +179,14 @@ export async function resolveAudience(
   audience: Audience,
   custom: CustomContact[],
 ): Promise<Contact[]> {
-  if (audience === "popup_list") return subscriberContacts(admin, orgId, null);
+  const series = seriesForAudience(audience);
+  if (series) return subscriberContacts(admin, orgId, { list: series });
   if (audience === "clients") return clientContacts(admin, orgId, null);
   const picks = Array.isArray(custom) ? custom : [];
   const subIds = picks.filter((p) => p?.type === "subscriber" && typeof p.id === "string").map((p) => p.id);
   const clientIds = picks.filter((p) => p?.type === "client" && typeof p.id === "string").map((p) => p.id);
   const [subs, clients] = await Promise.all([
-    subIds.length ? subscriberContacts(admin, orgId, subIds) : Promise.resolve([]),
+    subIds.length ? subscriberContacts(admin, orgId, { ids: subIds }) : Promise.resolve([]),
     clientIds.length ? clientContacts(admin, orgId, clientIds) : Promise.resolve([]),
   ]);
   return [...subs, ...clients];

@@ -1,7 +1,9 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { emailsForUsers, type Audience, type CustomContact } from "@/lib/messaging/sendEmail";
+import type { Audience } from "@/lib/messaging/audiences";
+import type { Series } from "@/lib/popup/series";
+import { emailsForUsers, type CustomContact } from "@/lib/messaging/sendEmail";
 
 // Reads for the Email screens under Fitness. Owner-only RLS on the
 // outbound_* tables is the boundary; the pages call requireOwner at the door.
@@ -20,13 +22,15 @@ export type OutboundMessage = {
   recipient_count: number;
   created_at: string;
   updated_at: string;
+  // The pop-up day this email is about, when it was started from one.
+  popup_day: { id: string; series: Series; starts_at: string; ends_at: string | null; location: string | null } | null;
 };
 
 export type MessageTally = { sent: number; opened: number; failed: number; skipped: number };
 export type MessageSummary = OutboundMessage & { tally: MessageTally };
 
 const MESSAGE_COLS =
-  "id, audience, custom_contacts, subject, body, status, scheduled_for, sent_at, recipient_count, created_at, updated_at";
+  "id, audience, custom_contacts, subject, body, status, scheduled_for, sent_at, recipient_count, created_at, updated_at, popup_day:popup_days(id, series, starts_at, ends_at, location)";
 
 function tallyOf(statuses: string[]): MessageTally {
   return {
@@ -47,13 +51,26 @@ export async function getOutboundMessages(): Promise<MessageSummary[]> {
   for (const r of (recipients ?? []) as { message_id: string; status: string }[]) {
     byMessage.set(r.message_id, [...(byMessage.get(r.message_id) ?? []), r.status]);
   }
-  return ((messages ?? []) as OutboundMessage[]).map((m) => ({ ...m, tally: tallyOf(byMessage.get(m.id) ?? []) }));
+  return ((messages ?? []) as unknown as OutboundMessage[]).map((m) => ({ ...m, tally: tallyOf(byMessage.get(m.id) ?? []) }));
 }
 
 export async function getOutboundMessage(id: string): Promise<OutboundMessage | null> {
   const supabase = await createClient();
   const { data } = await supabase.from("outbound_messages").select(MESSAGE_COLS).eq("id", id).maybeSingle();
-  return (data as OutboundMessage | null) ?? null;
+  return (data as unknown as OutboundMessage | null) ?? null;
+}
+
+// The newest email about a pop-up day, for the line on its page.
+export type DayEmail = { id: string; status: MessageStatus; sent_at: string | null; scheduled_for: string | null; recipient_count: number };
+export async function getDayEmail(dayId: string): Promise<DayEmail | null> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("outbound_messages")
+    .select("id, status, sent_at, scheduled_for, recipient_count")
+    .eq("popup_day_id", dayId)
+    .order("created_at", { ascending: false })
+    .limit(1);
+  return ((data ?? []) as DayEmail[])[0] ?? null;
 }
 
 export type RecipientRow = {

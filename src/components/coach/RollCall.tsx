@@ -21,6 +21,8 @@ import {
   type WalkUpInput,
 } from "@/lib/popup/actions";
 import { SERIES } from "@/lib/popup/series";
+import { ParkEmailCard } from "@/components/coach/ParkEmailCard";
+import type { DayEmail } from "@/lib/data/outbound";
 import type { RollCall as RollCallData, RollRow } from "@/lib/data/popup";
 
 const field =
@@ -71,7 +73,7 @@ function WaiverChip({ row }: { row: RollRow }) {
   );
 }
 
-export function RollCall({ data }: { data: RollCallData }) {
+export function RollCall({ data, email = null }: { data: RollCallData; email?: DayEmail | null }) {
   const router = useRouter();
   const info = SERIES[data.day.series];
   const [rows, setRows] = useState<RollRow[]>(data.rows);
@@ -249,7 +251,7 @@ export function RollCall({ data }: { data: RollCallData }) {
       <section className="rounded-2xl bg-forest-deep p-5 text-bone shadow-[var(--shadow-card)]">
         <p className="eyebrow text-[color:var(--color-cream)]">{info.kids ? `Roll call, ${info.label}` : "Roll call"}</p>
         <p className="mt-1 min-h-[32px] font-[family-name:var(--font-display)] text-[26px] leading-tight">{dateLabel}</p>
-        <LocationLine dayId={data.day.id} location={data.day.location} />
+        <LocationLine dayId={data.day.id} location={data.day.location} placeholder={info.kids ? "Add the park" : "Add the spot"} />
         <div className="mt-4 grid grid-cols-2 gap-3">
           <div className="rounded-xl bg-[rgba(246,241,231,0.08)] p-3">
             <p className="font-[family-name:var(--font-display)] text-[28px] leading-none">{hereRows.length}</p>
@@ -271,6 +273,8 @@ export function RollCall({ data }: { data: RollCallData }) {
           <QrCode size={18} aria-hidden="true" /> Show the waiver QR
         </button>
       </section>
+
+      {info.kids ? <ParkEmailCard dayId={data.day.id} location={data.day.location} email={email} /> : null}
 
       {addButton}
 
@@ -375,7 +379,7 @@ export function RollCall({ data }: { data: RollCallData }) {
   );
 }
 
-function LocationLine({ dayId, location }: { dayId: string; location: string | null }) {
+function LocationLine({ dayId, location, placeholder }: { dayId: string; location: string | null; placeholder: string }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(location ?? "");
@@ -383,7 +387,7 @@ function LocationLine({ dayId, location }: { dayId: string; location: string | n
   if (!editing) {
     return (
       <button type="button" onClick={() => setEditing(true)} className="mt-1 min-h-11 text-left text-[14px] text-bone/80 underline-offset-4 hover:underline">
-        {location ?? "Add the spot"}
+        {location ?? placeholder}
       </button>
     );
   }

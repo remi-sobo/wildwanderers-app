@@ -16,6 +16,9 @@ import {
 import { renderEmail } from "@/lib/messaging/render";
 import { checkSchedule, QUIET_HOURS_NOTE } from "@/lib/messaging/quiet-hours";
 import { dateToZonedInput, findPlaceholder, formatInZone, zonedInputToDate } from "@/lib/messaging/zone-time";
+import { AUDIENCES, AUDIENCE_LABEL, audienceForSeries, type Audience } from "@/lib/messaging/audiences";
+import { longDay, namesThePark, timeRange } from "@/lib/popup/park-email";
+import { SERIES } from "@/lib/popup/series";
 import type { AudienceCount } from "@/lib/messaging/recipients";
 import type { OutboundMessage, PickablePerson } from "@/lib/data/outbound";
 
@@ -24,14 +27,7 @@ import type { OutboundMessage, PickablePerson } from "@/lib/data/outbound";
 // real send passes a confirm step that shows the count, and the server checks
 // it all again.
 
-type Audience = OutboundMessage["audience"];
 type Pick = { type: "subscriber" | "client"; id: string };
-
-const AUDIENCES: { key: Audience; label: string }[] = [
-  { key: "popup_list", label: "Pop-up list" },
-  { key: "clients", label: "Clients" },
-  { key: "custom", label: "Pick people" },
-];
 
 const field =
   "w-full rounded-lg border border-[color:var(--border-strong)] bg-card px-3 text-[16px] text-ink outline-none focus:border-amber";
@@ -98,6 +94,8 @@ export function MessageComposer({
   const whenDate = when ? zonedInputToDate(when) : null;
   const scheduleCheck = whenDate ? checkSchedule(whenDate) : null;
   const ready = subject.trim() !== "" && body.trim() !== "";
+  const day = message.popup_day;
+  const wrongGroup = day !== null && audience !== "custom" && audience !== audienceForSeries(day.series);
   const draft = { audience, picks, subject, body };
 
   function togglePick(p: PickablePerson) {
@@ -203,23 +201,43 @@ export function MessageComposer({
         </div>
       ) : null}
 
+      {day ? (
+        <div className={card}>
+          <p className={label}>{SERIES[day.series].label}</p>
+          <p className="mt-2 text-[15px] font-semibold text-forest-deep">
+            {longDay(day.starts_at)}, {timeRange(day.starts_at, day.ends_at)}
+          </p>
+          <p className="mt-0.5 text-[14px] text-[color:var(--color-text)]">{day.location ?? "No park on this day yet"}</p>
+          {!namesThePark(body, day.location) ? (
+            <p className="mt-2 text-[13.5px] text-[color:var(--color-state-error)]">
+              The message below does not name this park. Check it before you send.
+            </p>
+          ) : null}
+          {wrongGroup ? (
+            <p className="mt-2 text-[13.5px] text-[color:var(--color-state-error)]">
+              This day is for {SERIES[day.series].label}, but the email is set to go to {AUDIENCE_LABEL[audience]}.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
       {/* Who */}
       <section className={card}>
         <p className={label}>Who gets it</p>
         <div className="mt-3 flex flex-wrap gap-2">
-          {AUDIENCES.map((a) => (
+          {AUDIENCES.map((key) => (
             <button
-              key={a.key}
+              key={key}
               type="button"
-              aria-pressed={audience === a.key}
-              onClick={() => setAudience(a.key)}
+              aria-pressed={audience === key}
+              onClick={() => setAudience(key)}
               className={`inline-flex min-h-11 items-center rounded-full border px-4 text-[14px] font-medium transition-colors ${
-                audience === a.key
+                audience === key
                   ? "border-forest bg-forest text-bone"
                   : "border-[color:var(--border-strong)] bg-card text-[color:var(--color-text)] hover:border-forest"
               }`}
             >
-              {a.label}
+              {AUDIENCE_LABEL[key]}
             </button>
           ))}
         </div>
@@ -268,7 +286,7 @@ export function MessageComposer({
             ? `${willGet} will get this · ${count.unsubscribedSkipped} unsubscribed skipped${count.held > 0 ? ` · ${count.held} held by test mode` : ""}`
             : "The list could not be counted just now. Reload the page to try again."}
         </p>
-        {audience !== "popup_list" && clientsWithoutEmail > 0 ? (
+        {(audience === "clients" || audience === "custom") && clientsWithoutEmail > 0 ? (
           <p className="mt-1 text-[13px] text-[color:var(--color-text-muted)]">
             {clientsWithoutEmail} {clientsWithoutEmail === 1 ? "client has" : "clients have"} no email on file yet. A client&apos;s email comes
             from their app login.
