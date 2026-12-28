@@ -18,6 +18,10 @@ export type SeriesInfo = {
   weekday: number; // 0 is Sunday
   start: string;
   end: string | null;
+  // Who the group is for. The database holds the same ages in
+  // popup_series_ages, and has the last word. maxAge null is adults too.
+  minAge: number;
+  maxAge: number | null;
 };
 
 export const SERIES: Record<Series, SeriesInfo> = {
@@ -29,6 +33,8 @@ export const SERIES: Record<Series, SeriesInfo> = {
     weekday: 0,
     start: "08:00",
     end: "09:30",
+    minAge: 10,
+    maxAge: null,
   },
   kids_3to5: {
     key: "kids_3to5",
@@ -38,6 +44,8 @@ export const SERIES: Record<Series, SeriesInfo> = {
     weekday: 4,
     start: "11:00",
     end: "11:30",
+    minAge: 3,
+    maxAge: 5,
   },
   kids_k2: {
     key: "kids_k2",
@@ -47,11 +55,22 @@ export const SERIES: Record<Series, SeriesInfo> = {
     weekday: 6,
     start: "11:00",
     end: null,
+    // Working ages until the owner confirms (open question 3 in the spec).
+    minAge: 5,
+    maxAge: 8,
   },
 };
 
 export function isSeries(v: unknown): v is Series {
   return typeof v === "string" && (SERIES_KEYS as readonly string[]).includes(v);
+}
+
+// Whether a guest belongs on a group's roll. An adult has no age on file, so
+// they fit Sunday and never a kids group.
+export function fitsSeries(age: number | null, series: Series): boolean {
+  const { kids, minAge, maxAge } = SERIES[series];
+  if (age === null) return !kids;
+  return age >= minAge && (maxAge === null || age <= maxAge);
 }
 
 // The next open date for a group as "YYYY-MM-DD": its usual weekday, today or

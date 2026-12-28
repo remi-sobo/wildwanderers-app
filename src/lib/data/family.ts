@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { POPUP_WAIVER_KINDS } from "@/lib/popup/waiver";
 
 export type FamilyBadge = { id: string; name: string; emoji: string | null; note: string | null; awarded_at: string };
 export type FamilySession = { id: string; title: string; location: string | null; starts_at: string };
@@ -61,7 +62,10 @@ export async function getMyFamily(): Promise<FamilyChild[]> {
         .select("id, participant_id, kind, title, body, entry_date")
         .in("participant_id", kidIds)
         .order("entry_date", { ascending: false }),
-      supabase.from("forms").select("id, title, version, is_required, is_active"),
+      supabase
+        .from("forms")
+        .select("id, title, version, is_required, is_active")
+        .not("kind", "in", `(${POPUP_WAIVER_KINDS.join(",")})`),
       supabase
         .from("form_acknowledgements")
         .select("form_id, form_version, participant_id")

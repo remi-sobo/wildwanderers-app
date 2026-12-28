@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isSeries, nextOpenDate, SERIES } from "./series";
+import { fitsSeries, isSeries, nextOpenDate, SERIES } from "./series";
 
 describe("pop-up groups", () => {
   it("knows its own keys and nothing else", () => {
@@ -10,6 +10,19 @@ describe("pop-up groups", () => {
 
   it("leaves the K to 2nd end time blank until a length is set", () => {
     expect(SERIES.kids_k2.end).toBeNull();
+  });
+});
+
+describe("fitsSeries", () => {
+  it("puts each age with its group", () => {
+    expect([2, 3, 5, 6].map((a) => fitsSeries(a, "kids_3to5"))).toEqual([false, true, true, false]);
+    expect([4, 5, 8, 9].map((a) => fitsSeries(a, "kids_k2"))).toEqual([false, true, true, false]);
+    expect([9, 10, 17].map((a) => fitsSeries(a, "popup_sunday"))).toEqual([false, true, true]);
+  });
+
+  it("keeps adults on Sunday only", () => {
+    expect(fitsSeries(null, "popup_sunday")).toBe(true);
+    expect(fitsSeries(null, "kids_3to5")).toBe(false);
   });
 });
 

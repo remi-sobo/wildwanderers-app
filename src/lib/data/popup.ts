@@ -3,7 +3,8 @@ import QRCode from "qrcode";
 import { createClient } from "@/lib/supabase/server";
 import { requireOwner } from "@/lib/auth/require-owner";
 import { auditLog } from "@/lib/audit/log";
-import type { Series } from "@/lib/popup/series";
+import { fitsSeries, SERIES, type Series } from "@/lib/popup/series";
+import { holdsOn, isWaiverReady, waiverKind, type WaiverForm } from "@/lib/popup/waiver";
 
 // The pop-up roll call (specs/popup-roll-call.md). Owner-only reads; owner
 // RLS on every popup_* table is the real boundary, requireOwner is the door.
@@ -51,8 +52,22 @@ export type WaiverRecord = {
   photo_ok: boolean | null;
 };
 
-// One line on the roll. A person on the pop-up list who has never come or
-// signed has no guest record yet (guestId null); tapping Here creates it.
+// A group's waiver, for the owner's editor.
+export async function getWaiverForm(series: Series): Promise<WaiverForm | null> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("forms")
+    .select("id, title, body, version, valid_through, is_active")
+    .eq("kind", waiverKind(series))
+    .maybeSingle();
+  return (data as WaiverForm | null) ?? null;
+}
+
+// One line on the roll. On Sunday, a person on the list who has never come or
+// signed has no guest record yet (guestId null); tapping Here creates it. On
+// a kids day there is one line per kid. A family on the list with no kid on
+// file has a line of its own (guestId null) for adding the kid: the parent is
+// never the one on the roll.
 export type RollRow = {
   key: string;
   guestId: string | null;
@@ -60,6 +75,8 @@ export type RollRow = {
   name: string;
   email: string;
   phone: string | null;
+  // Kids days: the parent's name, or their email when we have no name.
+  parent: string | null;
   age: number | null;
   here: boolean;
   broughtBy: string | null;
@@ -90,33 +107,33 @@ export async function getRollCall(dayId: string): Promise<RollCall | null> {
     .maybeSingle();
   if (!day) return null;
 
-  const [{ data: form }, { data: subs }, { data: guests }, { data: att }] = await Promise.all([
-    supabase
-      .from("forms")
-      .select("id, version, valid_through")
-      .eq("kind", "popup_waiver")
-      .eq("is_active", true)
-      .maybeSingle(),
+  const series = day.series as Series;
+  const { kids } = SERIES[series];
+
+  const [form, { data: subs }, { data: guests }, { data: att }] = await Promise.all([
+    getWaiverForm(series),
     supabase
       .from("list_memberships")
       .select("library_subscribers!inner(id, email, name, phone)")
-      .eq("list_key", day.series),
+      .eq("list_key", series),
     supabase.from("popup_guests").select("id, full_name, email, phone, age_if_minor, subscriber_id"),
     supabase.from("popup_attendance").select("guest_id, brought_by, free_session").eq("popup_day_id", dayId),
   ]);
 
-  // Only a signature on the current version counts; a new version re-prompts.
+  // Only a signature on the current version counts, and only through the date
+  // it says it holds. A new version re-prompts.
   const waivers = new Map<string, WaiverRecord>();
   if (form) {
     const { data: ws } = await supabase
       .from("popup_waivers")
       .select(
-        "guest_id, signed_via, signed_at, signed_name, guardian_name, guardian_relationship, emergency_name, emergency_phone, photo_ok",
+        "guest_id, signed_via, signed_at, signed_name, guardian_name, guardian_relationship, emergency_name, emergency_phone, photo_ok, valid_through",
       )
       .eq("form_id", form.id)
       .eq("form_version", form.version);
-    for (const w of (ws ?? []) as (WaiverRecord & { guest_id: string })[]) {
-      const { guest_id, ...rest } = w;
+    for (const w of (ws ?? []) as (WaiverRecord & { guest_id: string; valid_through: string | null })[]) {
+      const { guest_id, valid_through, ...rest } = w;
+      if (!holdsOn(valid_through, day.starts_at as string)) continue;
       waivers.set(guest_id, rest);
     }
   }
@@ -129,11 +146,15 @@ export async function getRollCall(dayId: string): Promise<RollCall | null> {
   }
 
   type G = { id: string; full_name: string; email: string; phone: string | null; age_if_minor: number | null; subscriber_id: string | null };
-  const guestRows = (guests ?? []) as G[];
-  const linked = new Set(guestRows.map((g) => g.subscriber_id).filter(Boolean));
+  // This group's people: whoever fits its ages, plus anyone already marked.
+  const guestRows = ((guests ?? []) as G[]).filter((g) => fitsSeries(g.age_if_minor, series) || attendance.has(g.id));
+  type S = { id: string; email: string; name: string | null; phone: string | null };
+  const subRows = ((subs ?? []) as unknown as { library_subscribers: S }[]).map((m) => m.library_subscribers).filter(Boolean);
+  const familyByEmail = new Map(subRows.map((s) => [s.email.toLowerCase(), s]));
 
   const rows: RollRow[] = guestRows.map((g) => {
     const a = attendance.get(g.id);
+    const waiver = waivers.get(g.id) ?? null;
     return {
       key: `g:${g.id}`,
       guestId: g.id,
@@ -141,18 +162,22 @@ export async function getRollCall(dayId: string): Promise<RollCall | null> {
       name: g.full_name,
       email: g.email,
       phone: g.phone,
+      parent: kids ? waiver?.guardian_name || familyByEmail.get(g.email.toLowerCase())?.name || g.email : null,
       age: g.age_if_minor,
       here: !!a,
       broughtBy: a?.brought_by ?? null,
       free: a?.free_session ?? false,
       friends: friends.get(g.id) ?? 0,
-      waiver: waivers.get(g.id) ?? null,
+      waiver,
     };
   });
-  type S = { id: string; email: string; name: string | null; phone: string | null };
-  const subRows = ((subs ?? []) as unknown as { library_subscribers: S }[]).map((m) => m.library_subscribers).filter(Boolean);
+
+  // The rest of the list. Sunday skips anyone already linked to a guest. A
+  // kids day skips a family once one of their kids is on the roll.
+  const linked = new Set(((guests ?? []) as G[]).map((g) => g.subscriber_id).filter(Boolean));
+  const kidEmails = new Set(guestRows.map((g) => g.email.toLowerCase()));
   for (const s of subRows) {
-    if (linked.has(s.id)) continue;
+    if (kids ? kidEmails.has(s.email.toLowerCase()) : linked.has(s.id)) continue;
     rows.push({
       key: `s:${s.id}`,
       guestId: null,
@@ -160,6 +185,7 @@ export async function getRollCall(dayId: string): Promise<RollCall | null> {
       name: s.name ?? "",
       email: s.email,
       phone: s.phone,
+      parent: null,
       age: null,
       here: false,
       broughtBy: null,
@@ -187,7 +213,7 @@ export async function getRollCall(dayId: string): Promise<RollCall | null> {
     day: day as RollCall["day"],
     rows,
     onList: subRows.length,
-    waiverReady: !!form,
+    waiverReady: isWaiverReady(form, day.starts_at as string),
     signUrl,
     signQrSvg,
   };

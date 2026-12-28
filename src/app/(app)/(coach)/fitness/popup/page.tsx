@@ -2,8 +2,9 @@ import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { requireOwner } from "@/lib/auth/require-owner";
 import { getSubscribers } from "@/lib/data/business";
-import { getPopupDays } from "@/lib/data/popup";
+import { getPopupDays, getWaiverForm } from "@/lib/data/popup";
 import { isSeries, SERIES, SERIES_KEYS, type Series } from "@/lib/popup/series";
+import { WaiverCard } from "@/components/coach/WaiverCard";
 import { PopupDaysPanel } from "@/components/coach/PopupDaysPanel";
 
 type Tab = "popup" | "days" | "library";
@@ -87,12 +88,13 @@ export default async function PopupListPage({
   );
 
   if (tab === "days") {
-    const days = await getPopupDays(series);
+    const [days, waiver] = await Promise.all([getPopupDays(series), getWaiverForm(series)]);
     return (
       <div className="flex flex-col gap-5">
         {top}
         {/* Keyed by group, so switching starts the form on that group's day and time. */}
         <PopupDaysPanel key={series} series={series} days={days} />
+        <WaiverCard key={`waiver:${series}:${waiver?.version ?? 0}`} series={series} form={waiver} />
       </div>
     );
   }

@@ -2,6 +2,7 @@
 
 import { headers } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { rateLimited, requestIp } from "@/lib/popup/rate-limit";
 
 // The public waiver signing path (the QR at the table). Anyone with a day's
 // link may call it, signed in or not. The rate limit and the honeypot live
@@ -31,24 +32,11 @@ export type SignResult = { ok: true; here: boolean } | { ok: false; error: strin
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-// Best-effort in-memory IP limiter, the same speed bump as the marketing
-// forms. It does not span serverless instances; the database checks the rest.
-const WINDOW_MS = 60_000;
-const MAX_PER_WINDOW = 8;
-const hits = new Map<string, number[]>();
-
-function rateLimited(ip: string): boolean {
-  const now = Date.now();
-  const recent = (hits.get(ip) ?? []).filter((t) => now - t < WINDOW_MS);
-  recent.push(now);
-  hits.set(ip, recent);
-  return recent.length > MAX_PER_WINDOW;
-}
-
 const ERRORS: Record<string, string> = {
   link_expired: "This sign-in link has closed. Ask Gabe for today's code.",
   no_waiver: "The waiver is not ready yet. Please sign the paper copy at the table.",
   too_young: "Pop-ups are for ages 10 and up.",
+  wrong_age: "That age is outside this group. Check the age, or ask the coach.",
   guardian_required: "A parent or guardian needs to sign for anyone under 18.",
   invalid: "Something is missing. Check the form and try again.",
 };
@@ -71,15 +59,13 @@ export async function signPopupWaiver(token: string, input: SignInput): Promise<
   if (input.isMinor) {
     age = Number(input.age);
     if (!Number.isInteger(age) || age < 1 || age > 17) return { ok: false, error: "Add the participant's age." };
-    if (age < 10) return { ok: false, error: ERRORS.too_young };
     if (!input.guardianName.trim() || !input.guardianRelationship.trim()) {
       return { ok: false, error: ERRORS.guardian_required };
     }
   }
 
-  const h = await headers();
-  const ip = (h.get("x-forwarded-for") ?? "").split(",")[0]!.trim() || h.get("x-real-ip") || "unknown";
-  if (rateLimited(ip)) return { ok: false, error: "A few too many tries. Wait a minute and try again." };
+  const ip = await requestIp();
+  if (rateLimited("sign", ip)) return { ok: false, error: "A few too many tries. Wait a minute and try again." };
 
   const supabase = createAdminClient();
   const { data, error } = await supabase.rpc("sign_popup_waiver", {
@@ -96,7 +82,7 @@ export async function signPopupWaiver(token: string, input: SignInput): Promise<
     p_guardian_relationship: input.isMinor ? input.guardianRelationship.trim() : null,
     p_email_opt_in: input.joinList,
     p_ip: ip,
-    p_user_agent: h.get("user-agent") ?? "",
+    p_user_agent: (await headers()).get("user-agent") ?? "",
   });
   if (error || !data) {
     console.error("[popup/sign] rpc failed:", error?.code ?? "no data");

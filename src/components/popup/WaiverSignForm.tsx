@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Check } from "lucide-react";
+import { fitsSeries, SERIES, type Series } from "@/lib/popup/series";
 import { signPopupWaiver, type SignInput } from "@/lib/popup/sign-action";
 
 // The guest's own-phone waiver. The text is Gabe's document, shown as stored.
@@ -57,12 +58,24 @@ function Choice({
   );
 }
 
-export function WaiverSignForm({ token, title, body }: { token: string; title: string; body: string }) {
+export function WaiverSignForm({
+  token,
+  series,
+  title,
+  body,
+}: {
+  token: string;
+  series: Series;
+  title: string;
+  body: string;
+}) {
+  // A kids day: every participant is a kid, so the form never asks.
+  const { kids, minAge, maxAge } = SERIES[series];
   const [f, setF] = useState<SignInput>({
     fullName: "",
     email: "",
     phone: "",
-    isMinor: false,
+    isMinor: kids,
     age: "",
     emergencyName: "",
     emergencyPhone: "",
@@ -86,22 +99,26 @@ export function WaiverSignForm({ token, title, body }: { token: string; title: s
           <Check size={24} strokeWidth={2.2} aria-hidden="true" />
         </span>
         <p className="mt-4 font-[family-name:var(--font-display)] text-[24px] leading-tight text-forest-deep">
-          You&apos;re signed in{done.name ? `, ${done.name}` : ""}.
+          {kids ? `${done.name || "Your kid"} is signed in.` : `You're signed in${done.name ? `, ${done.name}` : ""}.`}
         </p>
         <p className="mt-2 text-[15px] text-[color:var(--color-text)]">
           {done.here
-            ? "Gabe can see you're here. Go find a spot."
-            : "Your waiver is on file for the season. See you at the pop-up."}
+            ? kids
+              ? "The coach can see they're here. Go find a spot together."
+              : "Gabe can see you're here. Go find a spot."
+            : kids
+              ? "The waiver is on file. See you both at the pop-up."
+              : "Your waiver is on file for the season. See you at the pop-up."}
         </p>
         <button
           type="button"
           onClick={() => {
             setDone(null);
-            setF((p) => ({ ...p, fullName: "", isMinor: false, age: "", photoOk: null, agreed: false, signedName: "" }));
+            setF((p) => ({ ...p, fullName: "", isMinor: kids, age: "", photoOk: null, agreed: false, signedName: "" }));
           }}
           className="mt-5 h-12 w-full rounded-xl border border-[color:var(--border-strong)] text-[15px] font-semibold text-forest"
         >
-          Sign for someone else
+          {kids ? "Sign for another kid" : "Sign for someone else"}
         </button>
       </div>
     );
@@ -110,6 +127,9 @@ export function WaiverSignForm({ token, title, body }: { token: string; title: s
   function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    if (kids && !fitsSeries(f.age ? Number(f.age) : null, series)) {
+      return setError(`Add your kid's age. This group is for ages ${minAge} to ${maxAge}.`);
+    }
     start(async () => {
       const res = await signPopupWaiver(token, f);
       if (res.ok) {
@@ -131,22 +151,22 @@ export function WaiverSignForm({ token, title, body }: { token: string; title: s
       </section>
 
       <section className="flex flex-col gap-4 rounded-2xl border border-[color:var(--border-hair)] bg-card p-5 shadow-[var(--shadow-card)]">
-        <p className="eyebrow text-bark">Who is working out</p>
+        <p className="eyebrow text-bark">{kids ? "Your kid" : "Who is working out"}</p>
         <div>
-          <label className={label} htmlFor="ws-name">Participant name</label>
-          <input id="ws-name" className={field} autoComplete="name" value={f.fullName}
+          <label className={label} htmlFor="ws-name">{kids ? "Kid's name" : "Participant name"}</label>
+          <input id="ws-name" className={field} autoComplete={kids ? "off" : "name"} value={f.fullName}
             onChange={(e) => set("fullName", e.target.value)} />
         </div>
-        <div>
+        {kids ? null : <div>
           <span className={label}>Is the participant under 18?</span>
           <div className="flex gap-2">
             <Choice active={!f.isMinor} onClick={() => set("isMinor", false)}>No, 18 or older</Choice>
             <Choice active={f.isMinor} onClick={() => set("isMinor", true)}>Yes</Choice>
           </div>
-        </div>
+        </div>}
         {f.isMinor ? (
           <div>
-            <label className={label} htmlFor="ws-age">Age (participants must be 10 or older)</label>
+            <label className={label} htmlFor="ws-age">{kids ? `Age (${minAge} to ${maxAge})` : "Age (participants must be 10 or older)"}</label>
             <input id="ws-age" className={field} inputMode="numeric" value={f.age}
               onChange={(e) => set("age", e.target.value.replace(/\D/g, "").slice(0, 2))} />
           </div>
@@ -177,7 +197,7 @@ export function WaiverSignForm({ token, title, body }: { token: string; title: s
 
       <section className="flex flex-col gap-4 rounded-2xl border border-[color:var(--border-hair)] bg-card p-5 shadow-[var(--shadow-card)]">
         <div>
-          <span className={label}>I&apos;m okay with the participant appearing in photos</span>
+          <span className={label}>{kids ? "I'm okay with my kid appearing in photos" : "I'm okay with the participant appearing in photos"}</span>
           <div className="flex gap-2">
             <Choice active={f.photoOk === true} onClick={() => set("photoOk", true)}>Yes</Choice>
             <Choice active={f.photoOk === false} onClick={() => set("photoOk", false)}>No</Choice>
@@ -219,7 +239,7 @@ export function WaiverSignForm({ token, title, body }: { token: string; title: s
         <label className="flex min-h-12 items-start gap-3 text-[15px] text-ink">
           <input type="checkbox" className="mt-1 h-5 w-5 accent-[color:var(--color-forest)]" checked={f.joinList}
             onChange={(e) => set("joinList", e.target.checked)} />
-          <span>Email me the date and spot before each pop-up.</span>
+          <span>{kids ? "Email me the park before each one." : "Email me the date and spot before each pop-up."}</span>
         </label>
 
         {/* Honeypot: hidden from people, tempting to bots. */}

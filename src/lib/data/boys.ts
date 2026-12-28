@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { POPUP_WAIVER_KINDS } from "@/lib/popup/waiver";
 import type { Band, PillarKey } from "@/lib/longevity/pillars";
 
 export type ProgramStatus = "setup" | "active" | "completed" | "archived";
@@ -254,6 +255,7 @@ export async function getProgram(id: string): Promise<ProgramDetail | null> {
       supabase
         .from("forms")
         .select("id, kind, title, body, version, is_required, is_active")
+        .not("kind", "in", `(${POPUP_WAIVER_KINDS.join(",")})`)
         .order("kind"),
       supabase
         .from("enrollments")
