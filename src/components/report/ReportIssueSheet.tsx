@@ -197,7 +197,7 @@ export function ReportIssueSheet({ open, onClose }: { open: boolean; onClose: ()
       />
       <aside className="absolute right-0 top-0 flex h-full w-full max-w-md flex-col bg-canvas shadow-[-8px_0_40px_rgba(42,33,24,0.18)]">
         {/* Header */}
-        <div className="relative overflow-hidden bg-chrome px-6 pb-6 pt-6">
+        <div className="relative overflow-hidden bg-chrome pb-6 pl-6 pr-safe-6 pt-safe-6">
           <div className="flex items-start justify-between">
             <div>
               <h2 className="font-[family-name:var(--font-display)] text-[20px] leading-none text-bone">
@@ -219,7 +219,7 @@ export function ReportIssueSheet({ open, onClose }: { open: boolean; onClose: ()
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto px-6 pb-[calc(24px+env(safe-area-inset-bottom))] pt-6">
+        <div className="flex-1 overflow-y-auto pb-safe-6 pl-6 pr-safe-6 pt-6">
           {/* Kind selector in describe, a static chip afterward. */}
           {phase === "describe" ? (
             <div className="mb-5">

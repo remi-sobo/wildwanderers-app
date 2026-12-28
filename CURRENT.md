@@ -4,6 +4,17 @@ A running log of where the build is. Update it at the end of every work session,
 newest at the top. This is the fast answer to "where are we."
 
 ## Status
+iPhone Duo fit, 2026-12-27 (PR on claude/project-thread-c01ffg, plan approved
+by Remi the same day). Anything that touches the edge of the screen uses the
+`-safe-` utilities in globals.css, so nothing sits under the clock and camera
+column of a closed iPhone Duo, a notch or the home bar. `short:` styles slim
+the bars on a phone held sideways (36 percent of the height down to 12). Two
+older bugs fixed on the way: the Add a task sheet was cut off by the top bar's
+blur, and the tab bar covered the bottom of every drawer. No migration.
+edges.test.ts fails if something new is pinned to an edge with a plain gap.
+Checked in a browser set to the phone's sizes with made-up data. OWED: a look
+in Apple's iPhone Duo simulator or on a real one.
+
 What's new card, 2026-12-27 (specs/whats-new.md, Remi's ask): the owner and
 coaches get a small card that offers a refresh when an update goes live, and
 says what is new after it or at the next sign in. Notes are written by hand in

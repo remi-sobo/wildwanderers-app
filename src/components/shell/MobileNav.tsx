@@ -67,7 +67,7 @@ export function MobileNav({
           <div
             ref={sheetRef}
             tabIndex={-1}
-            className="absolute inset-x-0 bottom-0 animate-[ww-sheet-up_0.22s_ease-out] rounded-t-2xl bg-chrome pb-[env(safe-area-inset-bottom)] text-bone shadow-[0_-12px_40px_rgba(30,51,31,0.35)] outline-none"
+            className="absolute inset-x-0 bottom-0 animate-[ww-sheet-up_0.22s_ease-out] max-h-[calc(100dvh-env(safe-area-inset-top)-16px)] overflow-y-auto rounded-t-2xl bg-chrome px-safe-0 pb-safe-0 text-bone shadow-[0_-12px_40px_rgba(30,51,31,0.35)] outline-none"
           >
             <div className="flex items-center justify-between px-5 pb-1 pt-4">
               <span aria-hidden="true" className="h-1 w-9 rounded-full bg-bone/20" />
@@ -139,7 +139,7 @@ export function MobileNav({
         aria-label="Primary"
         className="fixed inset-x-0 bottom-0 z-30 border-t border-bone/10 bg-chrome pb-[env(safe-area-inset-bottom)] text-bone md:hidden"
       >
-        <ul className="flex items-stretch">
+        <ul className="flex items-stretch px-safe-0">
           {tabs.map((item) => {
             const active = item.href === current;
             const Icon = item.icon;
@@ -148,7 +148,7 @@ export function MobileNav({
                 <Link
                   href={item.href}
                   aria-current={active ? "page" : undefined}
-                  className="flex min-h-[58px] flex-col items-center justify-center gap-1 px-1 pb-1.5 pt-2"
+                  className="flex min-h-[58px] flex-col items-center justify-center gap-1 px-1 pb-1.5 pt-2 short:min-h-11 short:flex-row short:gap-1.5 short:py-0"
                 >
                   <Icon
                     size={22}
@@ -157,7 +157,7 @@ export function MobileNav({
                     className={active ? "text-amber" : "text-bone/65"}
                   />
                   <span
-                    className={`max-w-full truncate text-[10.5px] font-medium leading-none ${
+                    className={`max-w-full truncate text-[10.5px] font-medium leading-[1.25] ${
                       active ? "text-bone" : "text-bone/65"
                     }`}
                   >
@@ -174,7 +174,7 @@ export function MobileNav({
               onClick={() => setOpen(true)}
               aria-expanded={open}
               aria-haspopup="dialog"
-              className="flex min-h-[58px] w-full flex-col items-center justify-center gap-1 px-1 pb-1.5 pt-2"
+              className="flex min-h-[58px] w-full flex-col items-center justify-center gap-1 px-1 pb-1.5 pt-2 short:min-h-11 short:flex-row short:gap-1.5 short:py-0"
             >
               <Ellipsis
                 size={22}
@@ -183,7 +183,7 @@ export function MobileNav({
                 className={moreActive || open ? "text-amber" : "text-bone/65"}
               />
               <span
-                className={`text-[10.5px] font-medium leading-none ${
+                className={`text-[10.5px] font-medium leading-[1.25] ${
                   moreActive || open ? "text-bone" : "text-bone/65"
                 }`}
               >

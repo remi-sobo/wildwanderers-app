@@ -26,6 +26,7 @@ export default async function AppLayout({
 
   return (
     <div
+      data-shell
       className="relative flex min-h-dvh bg-canvas"
       style={orgThemeStyle(org?.primary_color ?? null, org?.secondary_color ?? null)}
     >
@@ -39,13 +40,15 @@ export default async function AppLayout({
         orgLogoUrl={org?.logo_url ?? undefined}
         hq={hq}
       />
-      <div className="relative z-10 flex min-w-0 flex-1 flex-col">
+      {/* No z-index here: it would hold every drawer inside under the phone's
+          tab bar. */}
+      <div className="relative flex min-w-0 flex-1 flex-col">
         <TopBar
           orgName={org?.name ?? "Wild Wanderers"}
           orgLogoUrl={org?.logo_url ?? "/brand/mark-forest.png"}
           showTaskAdd={profile.role === "owner" || profile.role === "coach"}
         />
-        <main className="flex-1 px-4 pb-[calc(76px+env(safe-area-inset-bottom))] pt-6 md:px-8 md:py-8">
+        <main className="flex-1 px-safe-4 pb-safe-19 pt-6 md:pl-8 md:pr-safe-8 md:pb-safe-8 md:pt-8 short:pt-4">
           {children}
         </main>
       </div>

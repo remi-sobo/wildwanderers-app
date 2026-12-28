@@ -201,7 +201,7 @@ export function LeadDrawer({
         className="absolute right-0 top-0 flex h-full w-full max-w-lg flex-col bg-canvas shadow-[-8px_0_40px_rgba(42,33,24,0.18)]"
       >
         {/* Header */}
-        <div className="bg-chrome px-6 pb-5 pt-6">
+        <div className="bg-chrome pb-5 pl-6 pr-safe-6 pt-safe-6">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <h2 className="truncate font-[family-name:var(--font-display)] text-[22px] leading-tight text-bone">
@@ -227,7 +227,7 @@ export function LeadDrawer({
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto px-6 pb-[calc(24px+env(safe-area-inset-bottom))] pt-5">
+        <div className="flex-1 overflow-y-auto pb-safe-6 pl-6 pr-safe-6 pt-5">
           {error ? (
             <p role="alert" className="mb-3 text-[13px] text-[color:var(--color-state-error)]">
               {error}

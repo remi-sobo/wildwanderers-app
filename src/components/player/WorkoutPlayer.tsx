@@ -637,7 +637,7 @@ function PlayerScreens({
         style={
           phase === "running"
             ? // Beside the timer block, which holds the corner itself.
-              { ...STAGE, left: `calc(${u(48)} + ${u(300)} + 10px)`, top: `max(${u(48)}, env(safe-area-inset-top))` }
+              { ...STAGE, left: `calc(max(${u(48)}, env(safe-area-inset-left)) + ${u(300)} + 10px)`, top: `max(${u(48)}, env(safe-area-inset-top))` }
             : { left: "max(14px, env(safe-area-inset-left))", top: "max(14px, env(safe-area-inset-top))" }
         }
       >
@@ -990,7 +990,7 @@ function PlayerScreens({
       {/* Timer block, top left. Forest when working, amber otherwise. */}
       <div
         className="absolute z-[5]"
-        style={{ left: u(48), top: `max(${u(48)}, env(safe-area-inset-top))`, width: u(300) }}
+        style={{ left: `max(${u(48)}, env(safe-area-inset-left))`, top: `max(${u(48)}, env(safe-area-inset-top))`, width: u(300) }}
         role="timer"
         aria-label={`${LABEL[seg.kind]}, ${state.secondsShown} seconds`}
       >
@@ -1045,12 +1045,12 @@ function PlayerScreens({
         <div
           className="absolute bg-bone/[0.94] text-right"
           style={{
-            right: u(48),
+            right: `max(${u(48)}, env(safe-area-inset-right))`,
             top: `max(${u(48)}, env(safe-area-inset-top))`,
             borderRadius: u(22),
             padding: `${u(26)} ${u(44)} ${u(30)}`,
-            minWidth: `min(${u(420)}, calc(100vw - ${u(348)} - 76px))`,
-            maxWidth: `min(58vw, calc(100vw - ${u(348)} - 76px))`,
+            minWidth: `min(${u(420)}, calc(100vw - ${u(348)} - 76px - env(safe-area-inset-left) - env(safe-area-inset-right)))`,
+            maxWidth: `min(58vw, calc(100vw - ${u(348)} - 76px - env(safe-area-inset-left) - env(safe-area-inset-right)))`,
           }}
         >
           <p className="font-[family-name:var(--font-display)] font-semibold leading-none text-amber" style={{ fontSize: u(76) }}>
@@ -1107,7 +1107,7 @@ function PlayerScreens({
         alt=""
         aria-hidden="true"
         className="absolute z-[5] opacity-85 max-sm:hidden"
-        style={{ right: u(56), bottom: u(124), width: u(96) }}
+        style={{ right: `max(${u(56)}, env(safe-area-inset-right))`, bottom: u(124), width: u(96) }}
       />
 
       {/* Paused. */}
@@ -1132,7 +1132,7 @@ function PlayerScreens({
           that is not in the video: it had no buttons. */}
       <div
         className="absolute z-[7] flex items-center justify-between gap-2"
-        style={{ left: u(48), right: u(48), bottom: `calc(max(${u(44)}, env(safe-area-inset-bottom)) + ${u(60)} + 8px)` }}
+        style={{ left: `max(${u(48)}, env(safe-area-inset-left))`, right: `max(${u(48)}, env(safe-area-inset-right))`, bottom: `calc(max(${u(44)}, env(safe-area-inset-bottom)) + ${u(60)} + 8px)` }}
       >
         <div className="flex items-center gap-2">
           <button type="button" onClick={() => skip(-1)} aria-label="Back one interval" className={ctl}>
@@ -1182,8 +1182,8 @@ function PlayerScreens({
       <div
         className="absolute z-[5] flex items-center bg-bone/[0.92]"
         style={{
-          left: u(48),
-          right: u(48),
+          left: `max(${u(48)}, env(safe-area-inset-left))`,
+          right: `max(${u(48)}, env(safe-area-inset-right))`,
           bottom: `max(${u(44)}, env(safe-area-inset-bottom))`,
           height: u(60),
           borderRadius: u(14),

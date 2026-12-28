@@ -802,7 +802,7 @@ export function ScheduleGrid({
 
       {/* Editor modal */}
       {editor ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-safe-4 pb-safe-4 pt-safe-4">
           <button
             type="button"
             aria-label="Close"
@@ -813,7 +813,7 @@ export function ScheduleGrid({
           <div
             role="dialog"
             aria-label={editor.title || "Edit block"}
-            className="relative max-h-[90vh] w-[400px] max-w-full overflow-y-auto rounded-2xl bg-card p-5 shadow-[var(--shadow-card)]"
+            className="relative max-h-full w-[400px] max-w-full overflow-y-auto rounded-2xl bg-card p-5 shadow-[var(--shadow-card)]"
             onKeyDown={(ev) => {
               if (ev.key === "Escape") closeEditor(true);
               if (ev.key === "Enter" && (ev.target as HTMLElement).tagName !== "TEXTAREA") closeEditor(true);
@@ -1071,7 +1071,7 @@ export function ScheduleGrid({
       {moveToast ? (
         <div
           role="status"
-          className="fixed bottom-6 left-1/2 z-50 flex max-w-[calc(100vw-32px)] -translate-x-1/2 flex-wrap items-center gap-x-3 gap-y-1.5 rounded-[22px] bg-chrome px-5 py-2.5 text-[13px] text-bone shadow-[var(--shadow-card)]"
+          className="fixed bottom-safe-20 left-[calc(50%-env(safe-area-inset-right)/2)] md:bottom-safe-6 z-50 flex max-w-[calc(100vw-32px)] -translate-x-1/2 flex-wrap items-center gap-x-3 gap-y-1.5 rounded-[22px] bg-chrome px-5 py-2.5 text-[13px] text-bone shadow-[var(--shadow-card)]"
         >
           <span>Moved for {moveToast.label} only.</span>
           <button
@@ -1119,7 +1119,7 @@ export function ScheduleGrid({
 
       {/* Travel suggestion */}
       {toast ? (
-        <div className="fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-full bg-chrome px-5 py-2.5 text-[13px] text-bone shadow-[var(--shadow-card)]">
+        <div className="fixed bottom-safe-20 left-[calc(50%-env(safe-area-inset-right)/2)] md:bottom-safe-6 z-50 flex -translate-x-1/2 items-center gap-3 rounded-full bg-chrome px-5 py-2.5 text-[13px] text-bone shadow-[var(--shadow-card)]">
           <span>Add {toast.end - toast.start} min travel after this session?</span>
           <button
             type="button"
