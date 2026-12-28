@@ -39,7 +39,7 @@ export function Sidebar({
   const sections = hq ? ownerHqSections() : sectionsForRole(role);
 
   return (
-    <aside className="sticky top-0 z-20 hidden h-dvh w-[248px] shrink-0 flex-col self-start overflow-hidden bg-chrome text-bone md:flex">
+    <aside className="sticky top-0 z-20 hidden h-dvh w-[calc(248px+env(safe-area-inset-left))] shrink-0 flex-col self-start overflow-hidden bg-chrome pb-safe-0 pl-safe-0 pt-safe-0 text-bone md:flex">
       <Contours className="pointer-events-none absolute inset-x-0 top-20 text-mist/10" />
 
       {/* Brand. The org's mark carries the identity beside the org name.

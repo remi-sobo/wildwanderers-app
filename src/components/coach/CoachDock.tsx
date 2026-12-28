@@ -80,7 +80,7 @@ export function CoachDock({ clients, configured }: { clients: CoachClient[]; con
       {/* FAB + its action menu */}
       <div
         ref={menuRef}
-        className="fixed bottom-[calc(74px+env(safe-area-inset-bottom))] right-4 z-40 flex flex-col items-end gap-2.5 md:bottom-8 md:right-8"
+        className="fixed bottom-safe-18.5 right-safe-4 z-40 flex flex-col items-end gap-2.5 md:bottom-safe-8 md:right-safe-8 short:max-md:bottom-safe-14"
       >
         {menuOpen ? (
           <div className="flex flex-col gap-1 rounded-2xl border border-[color:var(--border-hair)] bg-canvas p-1.5 shadow-[0_16px_44px_rgba(42,33,24,0.28)]">
@@ -139,7 +139,7 @@ export function CoachDock({ clients, configured }: { clients: CoachClient[]; con
           />
           <aside className="absolute right-0 top-0 flex h-full w-full max-w-md flex-col bg-canvas shadow-[-8px_0_40px_rgba(42,33,24,0.18)]">
             {/* Header */}
-            <div className="relative overflow-hidden bg-chrome px-6 pb-6 pt-6">
+            <div className="relative overflow-hidden bg-chrome pb-6 pl-6 pr-safe-6 pt-safe-6">
               <div className="flex items-start justify-between">
                 <div className="flex items-center gap-3">
                   <span className="flex h-10 w-10 items-center justify-center rounded-full bg-bone/10 text-bone">
@@ -166,7 +166,7 @@ export function CoachDock({ clients, configured }: { clients: CoachClient[]; con
             </div>
 
             {/* Body */}
-            <div className="flex-1 overflow-y-auto px-6 py-6">
+            <div className="flex-1 overflow-y-auto pb-safe-6 pl-6 pr-safe-6 pt-6">
               {!configured ? (
                 <div className="rounded-2xl border border-[color:var(--border-hair)] bg-card p-5 text-[13.5px] leading-[1.55] text-[color:var(--color-text-muted)] shadow-[var(--shadow-card)]">
                   Scout is not switched on yet. Once the API key is set in the

@@ -12,7 +12,7 @@ export default async function NoAccessPage() {
   if (target !== "/no-access") redirect(target);
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-canvas px-4">
+    <main className="flex min-h-dvh items-center justify-center bg-canvas px-safe-4">
       <div className="w-full max-w-md rounded-2xl border border-[color:var(--border-hair)] bg-card p-6 shadow-[var(--shadow-card)]">
         <p className="eyebrow text-bark">Wild Wanderers</p>
         <h1 className="mt-2 font-[family-name:var(--font-display)] text-[24px] leading-tight text-forest-deep">

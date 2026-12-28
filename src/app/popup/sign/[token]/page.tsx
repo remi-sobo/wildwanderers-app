@@ -24,7 +24,7 @@ export default async function PopupSignPage({ params }: { params: Promise<{ toke
 
   return (
     <main className="min-h-dvh bg-canvas">
-      <header className="relative overflow-hidden bg-forest-deep px-4 pb-16 pt-10 text-bone">
+      <header className="relative overflow-hidden bg-forest-deep px-safe-4 pb-16 pt-10 text-bone">
         <div className="mx-auto max-w-xl">
           <p className="eyebrow text-[color:var(--color-cream)]">Wild Wanderers Fitness</p>
           <h1 className="mt-2 font-[family-name:var(--font-display)] text-[28px] leading-tight">
@@ -39,7 +39,7 @@ export default async function PopupSignPage({ params }: { params: Promise<{ toke
         <Ridgeline className="absolute inset-x-0 bottom-0 h-14 w-full" />
       </header>
 
-      <div className="mx-auto max-w-xl px-4 py-6">
+      <div className="mx-auto max-w-xl px-safe-4 py-6">
         {form ? (
           <WaiverSignForm token={token} series={form.series} title={form.title} body={form.body} />
         ) : (

@@ -49,8 +49,8 @@ export function TopBar({
     { title: "", context: "" };
 
   return (
-    <header className="sticky top-0 z-10 border-b border-[color:var(--border-hair)] bg-canvas/85 pt-[env(safe-area-inset-top)] backdrop-blur">
-      <div className="flex items-center gap-3 px-4 py-3.5 md:px-8 md:py-4">
+    <header className="sticky top-0 z-10 border-b border-[color:var(--border-hair)] bg-canvas/85 pt-[env(safe-area-inset-top)] backdrop-blur short:max-md:static">
+      <div className="flex items-center gap-3 px-safe-4 py-3.5 md:pl-8 md:pr-safe-8 md:py-4 short:py-2">
         {orgLogoUrl ? (
           <img
             src={orgLogoUrl}

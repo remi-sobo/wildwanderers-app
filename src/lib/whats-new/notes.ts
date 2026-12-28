@@ -28,6 +28,12 @@ export const BUILD = process.env.APP_BUILD ?? "";
 
 export const NOTES: Note[] = [
   {
+    id: "2026-12-28-phone-edges",
+    date: "2026-12-28",
+    title: "A better fit on your phone",
+    body: "Add a task now opens in full from the top of any screen. The app also fits the new folding iPhone, open or closed, and a phone held sideways shows more of the page.",
+  },
+  {
     id: "2026-12-27-kids-popups",
     date: "2026-12-27",
     title: "Kids pop-ups have their own place",

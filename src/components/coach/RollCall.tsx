@@ -43,7 +43,7 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
       <div
         role="dialog"
         aria-label={title}
-        className="absolute inset-x-0 bottom-0 max-h-[90dvh] overflow-y-auto rounded-t-3xl bg-canvas p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[0_-8px_40px_rgba(42,33,24,0.18)] md:inset-x-auto md:left-1/2 md:bottom-auto md:top-1/2 md:w-full md:max-w-md md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-3xl"
+        className="absolute inset-x-0 bottom-0 max-h-[90dvh] overflow-y-auto rounded-t-3xl bg-canvas pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5 px-safe-5 shadow-[0_-8px_40px_rgba(42,33,24,0.18)] md:inset-x-auto md:left-1/2 md:bottom-auto md:top-1/2 md:w-full md:max-w-md md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-3xl md:px-5"
       >
         <div className="mb-4 flex items-start justify-between gap-3">
           <h2 className="font-[family-name:var(--font-display)] text-[21px] leading-tight text-forest-deep">{title}</h2>

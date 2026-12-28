@@ -51,7 +51,7 @@ export default async function UnsubscribePage({
 
   return (
     <main className="min-h-dvh bg-canvas">
-      <header className="relative overflow-hidden bg-forest-deep px-4 pb-16 pt-10 text-bone">
+      <header className="relative overflow-hidden bg-forest-deep px-safe-4 pb-16 pt-10 text-bone">
         <div className="mx-auto max-w-xl">
           <p className="eyebrow text-[color:var(--color-cream)]">{orgName}</p>
           <h1 className="mt-2 font-[family-name:var(--font-display)] text-[28px] leading-tight">Email preferences</h1>
@@ -59,7 +59,7 @@ export default async function UnsubscribePage({
         <Ridgeline className="absolute inset-x-0 bottom-0 h-14 w-full" />
       </header>
 
-      <div className="mx-auto max-w-xl px-4 py-6">
+      <div className="mx-auto max-w-xl px-safe-4 py-6">
         {!claim ? (
           <div className={card}>
             <p className={heading}>This link did not work.</p>

@@ -7,6 +7,7 @@
 // program's buckets, loaded when the sheet opens.
 
 import { useEffect, useState, useTransition } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { ListChecks, Plus, X } from "lucide-react";
 import { addTask, listTaskBuckets } from "@/lib/tasks/actions";
@@ -109,15 +110,17 @@ export function TaskQuickAdd({
         </button>
       )}
 
-      {open ? (
-        <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
+      {/* Out of the top bar, whose blur would otherwise cut the sheet off at
+          its own bottom edge. */}
+      {open ? createPortal(
+        <div className="fixed inset-0 z-50 flex items-end justify-center px-safe-0 sm:items-center">
           <button
             type="button"
             aria-label="Close"
             onClick={() => setOpen(false)}
             className="absolute inset-0 bg-[#1e1a12]/40"
           />
-          <div className="relative w-full max-w-md rounded-t-2xl bg-canvas p-5 pb-[calc(20px+env(safe-area-inset-bottom))] shadow-[0_-8px_40px_rgba(42,33,24,0.18)] sm:rounded-2xl sm:pb-5">
+          <div className="relative w-full max-w-md rounded-t-2xl bg-canvas p-5 pb-[calc(20px+env(safe-area-inset-bottom))] shadow-[0_-8px_40px_rgba(42,33,24,0.18)] sm:rounded-2xl sm:pb-safe-5">
             <div className="mb-3 flex items-start justify-between gap-3">
               <div>
                 <h2 className="font-[family-name:var(--font-display)] text-[18px] text-forest-deep">
@@ -181,7 +184,8 @@ export function TaskQuickAdd({
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.querySelector("[data-shell]") ?? document.body,
       ) : null}
     </>
   );

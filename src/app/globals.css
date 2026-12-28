@@ -42,6 +42,37 @@
   --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
 }
 
+/* A phone on its side: too short to spend a third of it on bars. */
+@custom-variant short (@media (max-height: 480px));
+
+/* Edge spacing that also clears whatever the phone keeps for itself: the
+   notch, the home bar, and on a closed iPhone Duo the clock and camera
+   column down the right side. Zero extra on every other screen.
+   px-safe-4 is px-4 plus the insets; use these on anything that touches the
+   edge of the screen. */
+@utility px-safe-* {
+  padding-left: calc(--spacing(--value(number)) + env(safe-area-inset-left));
+  padding-right: calc(--spacing(--value(number)) + env(safe-area-inset-right));
+}
+@utility pl-safe-* {
+  padding-left: calc(--spacing(--value(number)) + env(safe-area-inset-left));
+}
+@utility pr-safe-* {
+  padding-right: calc(--spacing(--value(number)) + env(safe-area-inset-right));
+}
+@utility pt-safe-* {
+  padding-top: calc(--spacing(--value(number)) + env(safe-area-inset-top));
+}
+@utility pb-safe-* {
+  padding-bottom: calc(--spacing(--value(number)) + env(safe-area-inset-bottom));
+}
+@utility right-safe-* {
+  right: calc(--spacing(--value(number)) + env(safe-area-inset-right));
+}
+@utility bottom-safe-* {
+  bottom: calc(--spacing(--value(number)) + env(safe-area-inset-bottom));
+}
+
 /* Non-tokenized values used across the app. */
 :root {
   --border-hair: rgba(42, 33, 24, 0.12);

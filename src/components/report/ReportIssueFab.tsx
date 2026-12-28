@@ -18,7 +18,7 @@ export function ReportIssueFab() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Report an issue"
-        className="fixed bottom-[calc(74px+env(safe-area-inset-bottom))] right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-amber text-[#23170c] shadow-[0_12px_30px_rgba(120,68,16,0.34)] transition-transform hover:-translate-y-0.5 hover:bg-amber-deep focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber md:bottom-8 md:right-8"
+        className="fixed bottom-safe-18.5 right-safe-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-amber text-[#23170c] shadow-[0_12px_30px_rgba(120,68,16,0.34)] transition-transform hover:-translate-y-0.5 hover:bg-amber-deep focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber md:bottom-safe-8 md:right-safe-8 short:max-md:bottom-safe-14"
       >
         <Flag size={20} strokeWidth={1.9} aria-hidden="true" />
       </button>

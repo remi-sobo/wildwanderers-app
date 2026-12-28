@@ -103,7 +103,7 @@ export function WhatsNew({ userId, notes }: { userId: string; notes: ShownNote[]
     // Coach button and under any open sheet.
     <div
       role="status"
-      className="pointer-events-none fixed inset-x-4 bottom-[calc(142px+env(safe-area-inset-bottom))] z-30 flex justify-end md:inset-x-auto md:bottom-28 md:right-8 print:hidden"
+      className="pointer-events-none fixed left-4 right-safe-4 bottom-safe-35.5 z-30 flex justify-end md:left-auto md:bottom-safe-28 md:right-safe-8 short:max-md:bottom-safe-30 print:hidden"
     >
       {update ? (
         <Card title="The app was updated">
