@@ -1,4 +1,4 @@
--- Kids pop-ups (migrations 20261227000001 to 20261227000004): days belong to
+-- Kids pop-ups (migrations 20261227000001 to 20261227000005): days belong to
 -- a group, an email's day stays in its org, the kids waiver is closed until it
 -- has real text, each group holds its own ages, and only the server signs.
 
@@ -131,3 +131,65 @@ begin
     end loop;
   end loop;
 end $$;
+
+-- ── 9. RSVPs: one answer per family per day, in one org ─────
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-0000000000a1', 'owner@ex.co', '{}'),
+  ('00000000-0000-0000-0000-0000000000a2', 'coach@ex.co', '{}'),
+  ('00000000-0000-0000-0000-0000000000a3', 'client@ex.co', '{}'),
+  ('00000000-0000-0000-0000-0000000000b1', 'owner-b@ex.co', '{}');
+update profiles set org_id = 'a0000000-0000-0000-0000-00000000000a', role = 'owner'  where id = '00000000-0000-0000-0000-0000000000a1';
+update profiles set org_id = 'a0000000-0000-0000-0000-00000000000a', role = 'coach'  where id = '00000000-0000-0000-0000-0000000000a2';
+update profiles set org_id = 'a0000000-0000-0000-0000-00000000000a', role = 'client' where id = '00000000-0000-0000-0000-0000000000a3';
+update profiles set org_id = 'b0000000-0000-0000-0000-00000000000b', role = 'owner'  where id = '00000000-0000-0000-0000-0000000000b1';
+insert into library_subscribers (id, org_id, email, source) values
+  ('50000000-0000-0000-0000-0000000000a1', 'a0000000-0000-0000-0000-00000000000a', 'fam@ex.co', 'kids_3to5'),
+  ('50000000-0000-0000-0000-0000000000b1', 'b0000000-0000-0000-0000-00000000000b', 'fam-b@ex.co', 'kids_3to5');
+
+begin;
+set local role service_role;
+do $$
+declare d uuid := 'd0000000-0000-0000-0000-0000000000a1'; s uuid := '50000000-0000-0000-0000-0000000000a1';
+begin
+  assert public.record_popup_rsvp(d, s, true, 2)->>'ok' = 'true', '9: a family answers';
+  assert public.record_popup_rsvp(d, s, true, 0)->>'error' = 'invalid', '9: coming with no kids is refused';
+  assert public.record_popup_rsvp(d, s, true, 11)->>'error' = 'invalid', '9: too many is refused';
+  assert public.record_popup_rsvp(d, s, null, 1)->>'error' = 'invalid', '9: no answer is refused';
+  assert public.record_popup_rsvp(d, '50000000-0000-0000-0000-0000000000b1', true, 1)->>'error' = 'closed', '9: another org''s family is refused';
+  assert public.record_popup_rsvp('d0000000-0000-0000-0000-0000000000a3', s, true, 1)->>'error' = 'closed', '9: Sundays take no RSVPs';
+end $$;
+reset role;
+do $$ begin
+  assert (select kids_count from popup_rsvps) = 2, '9: two kids';
+  perform public.record_popup_rsvp('d0000000-0000-0000-0000-0000000000a1', '50000000-0000-0000-0000-0000000000a1', false, 0);
+  assert (select status || kids_count from popup_rsvps) = 'not_going0', '9: changing an answer replaces it';
+  update popup_days set starts_at = now() - interval '1 day' where sign_token = 'tok-3to5';
+  assert public.record_popup_rsvp('d0000000-0000-0000-0000-0000000000a1', '50000000-0000-0000-0000-0000000000a1', true, 1)->>'error' = 'closed', '9: a past day is closed';
+  delete from library_subscribers where id = '50000000-0000-0000-0000-0000000000a1';
+  assert (select count(*) from popup_rsvps) = 0, '9: removing a family removes its answers';
+end $$;
+rollback;
+
+-- ── 10. Who reads RSVPs, and nobody writes one directly ─────
+begin;
+select public.record_popup_rsvp('d0000000-0000-0000-0000-0000000000a1', '50000000-0000-0000-0000-0000000000a1', true, 2);
+do $$
+declare u text; n int;
+begin
+  foreach u in array array['a1', 'a2', 'a3', 'b1'] loop
+    perform set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-0000-0000-0000000000' || u, 'role', 'authenticated')::text, true);
+    execute 'set local role authenticated';
+    select count(*) into n from popup_rsvps;
+    assert n = (case when u = 'a1' then 1 else 0 end), format('10: %s reads %s', u, n);
+    begin
+      insert into popup_rsvps (org_id, popup_day_id, subscriber_id, status, kids_count) values
+        ('a0000000-0000-0000-0000-00000000000a', 'd0000000-0000-0000-0000-0000000000a2', '50000000-0000-0000-0000-0000000000a1', 'going', 1);
+      assert false, '10: no app role writes';
+    exception when insufficient_privilege then null; end;
+    execute 'reset role';
+  end loop;
+  assert not has_table_privilege('anon', 'popup_rsvps', 'select'), '10: anon reads nothing';
+  assert not has_function_privilege('anon', 'public.record_popup_rsvp(uuid, uuid, boolean, int)', 'execute'), '10: anon cannot answer directly';
+  assert not has_function_privilege('authenticated', 'public.record_popup_rsvp(uuid, uuid, boolean, int)', 'execute'), '10: nor can a signed-in user';
+end $$;
+rollback;

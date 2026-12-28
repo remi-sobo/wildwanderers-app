@@ -101,6 +101,19 @@ describe("renderEmail", () => {
   });
 });
 
+describe("renderEmail with a kids day's button", () => {
+  const base = { body: "Hi", unsubscribeUrl: "https://app.test/unsubscribe/tok", siteUrl: "https://wildwanderers.life" };
+  it("puts the family's own link after the message and before the footer", () => {
+    const { html, text } = renderEmail({ ...base, rsvpUrl: "https://app.test/popup/rsvp/abc" });
+    expect(html).toContain('href="https://app.test/popup/rsvp/abc"');
+    expect(html.indexOf("We'll be there")).toBeLessThan(html.indexOf("Unsubscribe"));
+    expect(text).toContain("We'll be there: https://app.test/popup/rsvp/abc\n\n--\nUnsubscribe:");
+  });
+  it("is not there otherwise", () => {
+    expect(renderEmail(base).html).not.toContain("We'll be there");
+  });
+});
+
 describe("baseUrl", () => {
   it("adds https:// when a setting leaves it out, so email links work", () => {
     expect(baseUrl("app.wildwanderers.life", "https://x.test")).toBe("https://app.wildwanderers.life");

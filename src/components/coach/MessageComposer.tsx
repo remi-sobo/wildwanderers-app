@@ -18,6 +18,7 @@ import { checkSchedule, QUIET_HOURS_NOTE } from "@/lib/messaging/quiet-hours";
 import { dateToZonedInput, findPlaceholder, formatInZone, zonedInputToDate } from "@/lib/messaging/zone-time";
 import { AUDIENCES, AUDIENCE_LABEL, audienceForSeries, type Audience } from "@/lib/messaging/audiences";
 import { longDay, namesThePark, timeRange } from "@/lib/popup/park-email";
+import { carriesRsvp } from "@/lib/popup/rsvp";
 import { SERIES } from "@/lib/popup/series";
 import type { AudienceCount } from "@/lib/messaging/recipients";
 import type { OutboundMessage, PickablePerson } from "@/lib/data/outbound";
@@ -85,9 +86,11 @@ export function MessageComposer({
     return () => clearTimeout(timer);
   }, [audience, picks]);
 
+  // A kids day's email carries a "We'll be there" button above the footer.
+  const rsvp = carriesRsvp(audience, message.popup_day?.series ?? null);
   const preview = useMemo(
-    () => renderEmail({ body: body || " ", unsubscribeUrl: "#", siteUrl }).html,
-    [body, siteUrl],
+    () => renderEmail({ body: body || " ", unsubscribeUrl: "#", siteUrl, rsvpUrl: rsvp ? "#" : null }).html,
+    [body, siteUrl, rsvp],
   );
 
   const blank = findPlaceholder(subject, body);
@@ -122,7 +125,7 @@ export function MessageComposer({
 
   const test = () =>
     run(async () => {
-      const res = await sendTestToMe({ subject, body });
+      const res = await sendTestToMe({ subject, body, rsvp });
       return res.error ? { kind: "error", text: res.error } : { kind: "ok", text: `Test sent to ${myEmail}.` };
     });
 
@@ -336,7 +339,7 @@ export function MessageComposer({
           className="mt-3 h-[440px] w-full rounded-xl border border-[color:var(--border-hair)] bg-[#F6F1E7]"
         />
         <p className="mt-2 text-[12.5px] text-[color:var(--color-text-muted)]">
-          The footer is on every email. Each person gets their own unsubscribe link.
+          {rsvp ? "The button opens each family's own page to say how many kids are coming. " : ""}The footer is on every email. Each person gets their own unsubscribe link.
         </p>
       </section>
 

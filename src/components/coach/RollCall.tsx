@@ -20,6 +20,7 @@ import {
   updatePopupLocation,
   type WalkUpInput,
 } from "@/lib/popup/actions";
+import { kidsLabel, rsvpLabel } from "@/lib/popup/rsvp";
 import { SERIES, type Series } from "@/lib/popup/series";
 import { ParkEmailCard } from "@/components/coach/ParkEmailCard";
 import type { DayEmail } from "@/lib/data/outbound";
@@ -99,6 +100,9 @@ export function RollCall({ data, email = null }: { data: RollCallData; email?: D
       notHere: rows.filter((r) => !r.here && match(r)),
     };
   }, [rows, q]);
+  // Families who said yes come first, so the roll starts with who to expect.
+  const coming = visible.notHere.filter((r) => r.rsvp?.going);
+  const others = visible.notHere.filter((r) => !r.rsvp?.going);
   const open = rows.find((r) => r.key === openKey) ?? null;
 
   // Optimistic: change the row now, save, and put it back if the save fails.
@@ -203,7 +207,14 @@ export function RollCall({ data, email = null }: { data: RollCallData; email?: D
             </span>
             <span className="flex min-w-0 flex-1 flex-col gap-1">
               <span className="w-full truncate text-[15.5px] font-medium text-forest-deep">{displayName(r)}</span>
-              <span className="text-[13px] text-[color:var(--color-text-muted)]">Add their kid</span>
+              <span className="text-[13px] text-[color:var(--color-text-muted)]">
+                {[
+                  r.rsvp?.going ? `Bringing ${kidsLabel(r.rsvp.kids)}` : r.rsvp ? "Can't make it" : null,
+                  r.missing > 1 ? `Add ${r.missing} kids` : r.rsvp?.going && r.missing < r.rsvp.kids ? "Add 1 more" : "Add their kid",
+                ]
+                  .filter(Boolean)
+                  .join(". ")}
+              </span>
             </span>
           </button>
         </li>
@@ -278,6 +289,7 @@ export function RollCall({ data, email = null }: { data: RollCallData; email?: D
         <p className="eyebrow text-[color:var(--color-cream)]">{info.kids ? `Roll call, ${info.label}` : "Roll call"}</p>
         <p className="mt-1 min-h-[32px] font-[family-name:var(--font-display)] text-[26px] leading-tight">{dateLabel}</p>
         <LocationLine dayId={data.day.id} location={data.day.location} placeholder={info.kids ? "Add the park" : "Add the spot"} />
+        {info.kids ? <p className="mt-2 text-[15px]">{rsvpLabel(data.rsvps)}</p> : null}
         <div className="mt-4 grid grid-cols-2 gap-3">
           <div className="rounded-xl bg-[rgba(246,241,231,0.08)] p-3">
             <p className="font-[family-name:var(--font-display)] text-[28px] leading-none">{hereRows.length}</p>
@@ -334,18 +346,31 @@ export function RollCall({ data, email = null }: { data: RollCallData; email?: D
         </section>
       ) : null}
 
+      {coming.length > 0 ? (
+        <section className="rounded-2xl border border-[color:var(--border-hair)] bg-card px-4 py-2 shadow-[var(--shadow-card)]">
+          <p className="eyebrow pt-2 text-bark">Said they&apos;re coming</p>
+          <ul className="flex flex-col divide-y divide-[color:var(--border-hair)]">
+            {coming.map((r) => (
+              <Row key={r.key} r={r} />
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       <section className="rounded-2xl border border-[color:var(--border-hair)] bg-card px-4 py-2 shadow-[var(--shadow-card)]">
-        <p className="eyebrow pt-2 text-bark">{hereRows.length > 0 ? "Not here yet" : "On the list"}</p>
-        {visible.notHere.length === 0 ? (
+        <p className="eyebrow pt-2 text-bark">{coming.length > 0 ? "The rest of the list" : hereRows.length > 0 ? "Not here yet" : "On the list"}</p>
+        {others.length === 0 ? (
           <p className="py-4 text-[14px] text-[color:var(--color-text-muted)]">
             {q ? "No one by that name. Add them below."
               : info.kids && rows.length === 0
                 ? "No families on this list yet. Add a kid when they arrive."
-                : "Everyone on the list is here."}
+                : coming.length > 0
+                  ? "Everyone else on the list is here."
+                  : "Everyone on the list is here."}
           </p>
         ) : (
           <ul className="flex flex-col divide-y divide-[color:var(--border-hair)]">
-            {visible.notHere.map((r) => (
+            {others.map((r) => (
               <Row key={r.key} r={r} />
             ))}
           </ul>

@@ -38,6 +38,7 @@ export function parkDraft(day: PopupDayFacts, signature: string): { subject: str
       `The park: ${day.location ?? "[the park]"}`,
       "What to bring: [what to bring]",
       "A parent or guardian stays for the whole session.",
+      "Tap the button below to tell us how many kids are coming.",
       "See you out there.",
       signature,
     ].join("\n\n"),

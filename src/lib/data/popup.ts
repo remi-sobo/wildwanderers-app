@@ -3,6 +3,7 @@ import QRCode from "qrcode";
 import { createClient } from "@/lib/supabase/server";
 import { requireOwner } from "@/lib/auth/require-owner";
 import { auditLog } from "@/lib/audit/log";
+import { countRsvps, type RsvpCount } from "@/lib/popup/rsvp";
 import { fitsSeries, SERIES, type Series } from "@/lib/popup/series";
 import { holdsOn, isWaiverReady, waiverKind, type WaiverForm } from "@/lib/popup/waiver";
 
@@ -16,28 +17,35 @@ export type PopupDay = {
   location: string | null;
   here: number;
   free: number;
+  rsvps: RsvpCount;
 };
 
 export async function getPopupDays(series: Series): Promise<PopupDay[]> {
   const supabase = await createClient();
-  const [{ data: days }, { data: att }] = await Promise.all([
+  const [{ data: days }, { data: att }, { data: answers }] = await Promise.all([
     supabase
       .from("popup_days")
       .select("id, starts_at, ends_at, location")
       .eq("series", series)
       .order("starts_at", { ascending: true }),
     supabase.from("popup_attendance").select("popup_day_id, free_session"),
+    supabase.from("popup_rsvps").select("popup_day_id, status, kids_count"),
   ]);
+  const byDay = new Map<string, { status: string; kids_count: number }[]>();
+  for (const r of (answers ?? []) as { popup_day_id: string; status: string; kids_count: number }[]) {
+    byDay.set(r.popup_day_id, [...(byDay.get(r.popup_day_id) ?? []), r]);
+  }
   const here = new Map<string, number>();
   const free = new Map<string, number>();
   for (const a of (att ?? []) as { popup_day_id: string; free_session: boolean }[]) {
     here.set(a.popup_day_id, (here.get(a.popup_day_id) ?? 0) + 1);
     if (a.free_session) free.set(a.popup_day_id, (free.get(a.popup_day_id) ?? 0) + 1);
   }
-  return ((days ?? []) as Omit<PopupDay, "here" | "free">[]).map((d) => ({
+  return ((days ?? []) as Omit<PopupDay, "here" | "free" | "rsvps">[]).map((d) => ({
     ...d,
     here: here.get(d.id) ?? 0,
     free: free.get(d.id) ?? 0,
+    rsvps: countRsvps(byDay.get(d.id) ?? []),
   }));
 }
 
@@ -83,12 +91,17 @@ export type RollRow = {
   free: boolean;
   friends: number;
   waiver: WaiverRecord | null;
+  // Kids days: what the family answered. missing is how many of the kids they
+  // said are not on file yet, on the family's own line.
+  rsvp: { going: boolean; kids: number } | null;
+  missing: number;
 };
 
 export type RollCall = {
   day: { id: string; series: Series; starts_at: string; ends_at: string | null; location: string | null; sign_token: string };
   rows: RollRow[];
   onList: number;
+  rsvps: RsvpCount;
   waiverReady: boolean;
   signUrl: string;
   signQrSvg: string;
@@ -110,7 +123,7 @@ export async function getRollCall(dayId: string): Promise<RollCall | null> {
   const series = day.series as Series;
   const { kids } = SERIES[series];
 
-  const [form, { data: subs }, { data: guests }, { data: att }] = await Promise.all([
+  const [form, { data: subs }, { data: guests }, { data: att }, { data: answers }] = await Promise.all([
     getWaiverForm(series),
     supabase
       .from("list_memberships")
@@ -118,6 +131,10 @@ export async function getRollCall(dayId: string): Promise<RollCall | null> {
       .eq("list_key", series),
     supabase.from("popup_guests").select("id, full_name, email, phone, age_if_minor, subscriber_id"),
     supabase.from("popup_attendance").select("guest_id, brought_by, free_session").eq("popup_day_id", dayId),
+    supabase
+      .from("popup_rsvps")
+      .select("status, kids_count, library_subscribers!inner(id, email, name, phone)")
+      .eq("popup_day_id", dayId),
   ]);
 
   // Only a signature on the current version counts, and only through the date
@@ -150,7 +167,13 @@ export async function getRollCall(dayId: string): Promise<RollCall | null> {
   const guestRows = ((guests ?? []) as G[]).filter((g) => fitsSeries(g.age_if_minor, series) || attendance.has(g.id));
   type S = { id: string; email: string; name: string | null; phone: string | null };
   const subRows = ((subs ?? []) as unknown as { library_subscribers: S }[]).map((m) => m.library_subscribers).filter(Boolean);
-  const familyByEmail = new Map(subRows.map((s) => [s.email.toLowerCase(), s]));
+  // Families: the list, plus anyone who answered without being on it.
+  type Answer = { status: string; kids_count: number; library_subscribers: S };
+  const answerRows = (answers ?? []) as unknown as Answer[];
+  const familyByEmail = new Map([...answerRows.map((r) => r.library_subscribers), ...subRows].map((s) => [s.email.toLowerCase(), s]));
+  const answerByEmail = new Map(
+    answerRows.map((r) => [r.library_subscribers.email.toLowerCase(), { going: r.status === "going", kids: r.kids_count }]),
+  );
 
   const rows: RollRow[] = guestRows.map((g) => {
     const a = attendance.get(g.id);
@@ -169,15 +192,21 @@ export async function getRollCall(dayId: string): Promise<RollCall | null> {
       free: a?.free_session ?? false,
       friends: friends.get(g.id) ?? 0,
       waiver,
+      rsvp: answerByEmail.get(g.email.toLowerCase()) ?? null,
+      missing: 0,
     };
   });
 
   // The rest of the list. Sunday skips anyone already linked to a guest. A
-  // kids day skips a family once one of their kids is on the roll.
+  // kids day skips a family once their kids are on the roll: one, or as many as
+  // they said they are bringing.
   const linked = new Set(((guests ?? []) as G[]).map((g) => g.subscriber_id).filter(Boolean));
-  const kidEmails = new Set(guestRows.map((g) => g.email.toLowerCase()));
-  for (const s of subRows) {
-    if (kids ? kidEmails.has(s.email.toLowerCase()) : linked.has(s.id)) continue;
+  const kidsOnFile = new Map<string, number>();
+  for (const g of guestRows) kidsOnFile.set(g.email.toLowerCase(), (kidsOnFile.get(g.email.toLowerCase()) ?? 0) + 1);
+  for (const s of kids ? familyByEmail.values() : subRows) {
+    const rsvp = answerByEmail.get(s.email.toLowerCase()) ?? null;
+    const missing = Math.max(rsvp?.kids ?? 0, 1) - (kidsOnFile.get(s.email.toLowerCase()) ?? 0);
+    if (kids ? missing <= 0 : linked.has(s.id)) continue;
     rows.push({
       key: `s:${s.id}`,
       guestId: null,
@@ -192,6 +221,8 @@ export async function getRollCall(dayId: string): Promise<RollCall | null> {
       free: false,
       friends: 0,
       waiver: null,
+      rsvp,
+      missing: kids ? missing : 0,
     });
   }
   rows.sort((x, y) => (x.name || x.email).localeCompare(y.name || y.email, undefined, { sensitivity: "base" }));
@@ -213,6 +244,7 @@ export async function getRollCall(dayId: string): Promise<RollCall | null> {
     day: day as RollCall["day"],
     rows,
     onList: subRows.length,
+    rsvps: countRsvps(answerRows),
     waiverReady: isWaiverReady(form, day.starts_at as string),
     signUrl,
     signQrSvg,

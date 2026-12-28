@@ -5,6 +5,8 @@ import { auditLog } from "@/lib/audit/log";
 import { baseUrl, renderEmail } from "@/lib/messaging/render";
 import { signUnsubscribeToken } from "@/lib/messaging/unsubscribe-token";
 import { seriesForAudience, type Audience } from "@/lib/messaging/audiences";
+import { carriesRsvp } from "@/lib/popup/rsvp";
+import { signRsvpToken } from "@/lib/popup/rsvp-token";
 import type { Series } from "@/lib/popup/series";
 import { findPlaceholder } from "@/lib/messaging/zone-time";
 import {
@@ -40,7 +42,7 @@ import {
 //                           Falls back to LIBRARY_FROM. Resend's shared test
 //                           sender (resend.dev) is refused.
 //   WW_REPLY_TO             optional Reply-To, so replies reach a real inbox
-//   UNSUBSCRIBE_SECRET      signs the unsubscribe links
+//   UNSUBSCRIBE_SECRET      signs the unsubscribe and "We'll be there" links
 //   MESSAGING_TEST_ONLY_TO  optional comma list; when set, only these
 //                           addresses are ever sent to
 //   NEXT_PUBLIC_APP_URL, NEXT_PUBLIC_MARKETING_URL
@@ -241,6 +243,8 @@ const outcome = (result: SendOutcome["result"], error: string | null = null, cou
   ...counts,
 });
 
+type PendingRow = { id: string; email: string; status: string; contact_type: "subscriber" | "client"; contact_id: string };
+
 type MessageRow = {
   id: string;
   org_id: string;
@@ -252,6 +256,8 @@ type MessageRow = {
   status: string;
   sent_at: string | null;
   updated_at: string;
+  popup_day_id: string | null;
+  popup_day: { series: Series } | null;
 };
 
 export async function sendMessage(
@@ -268,10 +274,10 @@ export async function sendMessage(
 
   const { data: found } = await admin
     .from("outbound_messages")
-    .select("id, org_id, channel, audience, custom_contacts, subject, body, status, sent_at, updated_at")
+    .select("id, org_id, channel, audience, custom_contacts, subject, body, status, sent_at, updated_at, popup_day_id, popup_day:popup_days(series)")
     .eq("id", messageId)
     .maybeSingle();
-  const message = found as MessageRow | null;
+  const message = found as unknown as MessageRow | null;
   if (!message) return outcome("failed", "That message was not found.");
   const retrying = message.status === "sent" && opts.retryFailed === true;
   if (message.status === "sent" && !retrying) return outcome("noop");
@@ -324,6 +330,7 @@ export async function sendMessage(
   } catch {
     return handBack();
   }
+  const rsvpDayId = carriesRsvp(message.audience, message.popup_day?.series ?? null) ? message.popup_day_id : null;
   const inPlan = new Set(plan.map((p) => p.email));
   if (!retrying) {
     if (!resuming) {
@@ -369,14 +376,14 @@ export async function sendMessage(
 
   const { data: pendingRows, error: pendingError } = await admin
     .from("outbound_message_recipients")
-    .select("id, email, status")
+    .select("id, email, status, contact_type, contact_id")
     .eq("message_id", messageId)
     .in("status", ["queued", "failed"]);
   if (pendingError) return handBack();
   // The rows say who is waiting. The lists in hand have the last word: nobody
   // unsubscribed is sent to, and on a fresh send nobody outside today's
   // audience is, whatever the rows say.
-  let pending = ((pendingRows ?? []) as { id: string; email: string; status: string }[]).filter(
+  let pending = ((pendingRows ?? []) as PendingRow[]).filter(
     (r) => !goneSet.has(normalizeEmail(r.email)) && (retrying || resuming || inPlan.has(r.email)),
   );
 
@@ -396,7 +403,12 @@ export async function sendMessage(
     const chunk = pending.slice(i, i + BATCH_LIMIT);
     const payload = chunk.map((r) => {
       const unsub = unsubscribeUrl(config, message.org_id, r.email, messageId);
-      const { html, text } = renderEmail({ body: message.body, unsubscribeUrl: unsub, siteUrl: config.siteUrl });
+      // A subscriber on a kids group's email gets their own answer link.
+      const rsvpUrl =
+        rsvpDayId && r.contact_type === "subscriber"
+          ? `${config.appUrl}/popup/rsvp/${signRsvpToken({ dayId: rsvpDayId, subscriberId: r.contact_id }, config.unsubscribeSecret)}`
+          : null;
+      const { html, text } = renderEmail({ body: message.body, unsubscribeUrl: unsub, siteUrl: config.siteUrl, rsvpUrl });
       return {
         from: config.from,
         to: [r.email],
@@ -520,6 +532,8 @@ export async function sendTestEmail(input: {
   to: string;
   subject: string;
   body: string;
+  // Show the "We'll be there" button, on a link that answers nothing.
+  rsvp?: boolean;
   actorId?: string | null;
 }): Promise<TestOutcome> {
   const cfg = readConfig();
@@ -544,7 +558,12 @@ export async function sendTestEmail(input: {
   if (gone && gone.length > 0) return { ok: false, error: "That address has unsubscribed, so nothing was sent to it." };
 
   const unsub = unsubscribeUrl(config, input.orgId, to, null);
-  const { html, text } = renderEmail({ body: input.body, unsubscribeUrl: unsub, siteUrl: config.siteUrl });
+  const { html, text } = renderEmail({
+    body: input.body,
+    unsubscribeUrl: unsub,
+    siteUrl: config.siteUrl,
+    rsvpUrl: input.rsvp ? `${config.appUrl}/popup/rsvp/test` : null,
+  });
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",

@@ -5,13 +5,15 @@ import { NextResponse, type NextRequest } from "next/server";
 // server-to-server by the marketing site and checks its own shared secret.
 // The pop-up waiver page is opened from a QR by guests with no account.
 // The messaging routes each carry their own proof: the cron its secret, the
-// Resend webhook its signature, the unsubscribe page its signed link.
+// Resend webhook its signature, the unsubscribe and RSVP pages their signed
+// links.
 const PUBLIC_PREFIXES = [
   "/login",
   "/forgot-password",
   "/auth",
   "/api/inquiries/alert",
   "/popup/sign",
+  "/popup/rsvp",
   "/api/cron/messages",
   "/api/webhooks/resend",
   "/unsubscribe",

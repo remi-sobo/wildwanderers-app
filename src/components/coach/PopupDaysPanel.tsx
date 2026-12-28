@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { CalendarPlus, ChevronRight, ClipboardCheck } from "lucide-react";
 import { createPopupDay } from "@/lib/popup/actions";
 import { nextOpenDate, SERIES, type Series } from "@/lib/popup/series";
+import { rsvpLabel } from "@/lib/popup/rsvp";
 import type { PopupDay } from "@/lib/data/popup";
 
 // The pop-up days: the next one up top with a big Take roll button, then the
@@ -74,6 +75,7 @@ export function PopupDaysPanel({ series, days }: { series: Series; days: PopupDa
             {timeLabel(next.starts_at, next.ends_at)}
             {next.location ? `, ${next.location}` : ""}
           </p>
+          {info.kids ? <p className="mt-2 text-[15px]">{rsvpLabel(next.rsvps)}</p> : null}
           <Link
             href={`/fitness/popup/${next.id}`}
             className="mt-4 inline-flex h-14 w-full items-center justify-center gap-2 rounded-full bg-amber text-[16px] font-semibold text-[#23170c] transition-colors hover:bg-amber-deep"
@@ -108,7 +110,7 @@ export function PopupDaysPanel({ series, days }: { series: Series; days: PopupDa
                       </span>
                     </span>
                     <span className="flex shrink-0 items-center gap-2 text-[12.5px] text-[color:var(--color-text-muted)]">
-                      {past || d.here > 0 ? `${d.here} came${d.free ? `, ${d.free} free` : ""}` : "Upcoming"}
+                      {past || d.here > 0 ? `${d.here} came${d.free ? `, ${d.free} free` : ""}` : d.rsvps.families > 0 ? `${d.rsvps.kids} coming` : "Upcoming"}
                       <ChevronRight size={16} aria-hidden="true" />
                     </span>
                   </Link>

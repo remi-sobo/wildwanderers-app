@@ -194,7 +194,7 @@ export async function countAudience(audience: Audience, picks: CustomContact[]):
 }
 
 // One copy to the signed-in owner, nobody else.
-export async function sendTestToMe(input: { subject: string; body: string }): Promise<ActionResult> {
+export async function sendTestToMe(input: { subject: string; body: string; rsvp?: boolean }): Promise<ActionResult> {
   const ctx = await ownerContext();
   if (!ctx) return { error: "You are signed out." };
   if (!ctx.email) return { error: "Your account has no email address to send a test to." };
@@ -203,6 +203,7 @@ export async function sendTestToMe(input: { subject: string; body: string }): Pr
     to: ctx.email,
     subject: String(input.subject ?? "").slice(0, MAX_SUBJECT),
     body: String(input.body ?? "").slice(0, MAX_BODY),
+    rsvp: input.rsvp === true,
     actorId: ctx.userId,
   });
   return { error: res.error };
