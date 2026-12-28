@@ -2,15 +2,10 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight, Mail } from "lucide-react";
 import { requireOwner } from "@/lib/auth/require-owner";
 import { getOutboundMessages, type MessageSummary } from "@/lib/data/outbound";
+import { AUDIENCE_LABEL } from "@/lib/messaging/audiences";
 import { formatInZone } from "@/lib/messaging/zone-time";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { NewMessageButton } from "@/components/coach/NewMessageButton";
-
-const AUDIENCE_LABEL: Record<MessageSummary["audience"], string> = {
-  popup_list: "Pop-up list",
-  clients: "Clients",
-  custom: "Picked people",
-};
 
 const STATUS_LABEL: Record<MessageSummary["status"], string> = {
   draft: "Draft",
@@ -32,7 +27,7 @@ function detailLine(m: MessageSummary): string {
   if (m.status === "sent") {
     const parts = [`${m.tally.sent} sent`, `${m.tally.opened} opened`];
     if (m.tally.failed > 0) parts.push(`${m.tally.failed} ${m.tally.failed === 1 ? "failure" : "failures"}`);
-    return `${m.sent_at ? `${formatInZone(m.sent_at)} · ` : ""}${parts.join(" · ")}`;
+    return `${m.sent_at ? `${formatInZone(m.sent_at)}, ` : ""}${parts.join(", ")}`;
   }
   if (m.status === "scheduled" && m.scheduled_for) return `Goes out ${formatInZone(m.scheduled_for)}`;
   if (m.status === "sending") return "Going out now";
@@ -79,7 +74,7 @@ export default async function EmailListPage() {
                     <span className={`rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold ${statusTone(m.status)}`}>
                       {STATUS_LABEL[m.status]}
                     </span>
-                    <span className="text-[12.5px] text-[color:var(--color-text-muted)]">{AUDIENCE_LABEL[m.audience]}</span>
+                    <span className="text-[12.5px] text-[color:var(--color-text-muted)]">{m.audience === "custom" ? "Picked people" : AUDIENCE_LABEL[m.audience]}</span>
                   </div>
                   <p className="mt-1.5 truncate font-[family-name:var(--font-display)] text-[18px] leading-tight text-forest-deep">
                     {m.subject || "No subject yet"}

@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import type { Series } from "@/lib/popup/series";
 
 // The Business launchpad's live lines (owner HQ layout). Counts and next
 // dates only, all from real rows through the owner's own session; RLS
@@ -6,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 // on the owner's device, the same way the Schedule grid does.
 
 export type ComingUp =
-  | { kind: "popup"; id: string; starts_at: string; location: string | null }
+  | { kind: "popup"; id: string; series: Series; starts_at: string; location: string | null }
   | {
       kind: "program";
       program_id: string;
@@ -55,7 +56,7 @@ export async function getBusinessHome(): Promise<BusinessHomeData> {
       .not("due_date", "is", null),
     supabase
       .from("popup_days")
-      .select("id, starts_at, location")
+      .select("id, series, starts_at, location")
       .gte("starts_at", popupSince)
       .order("starts_at", { ascending: true })
       .limit(1)
@@ -84,6 +85,7 @@ export async function getBusinessHome(): Promise<BusinessHomeData> {
       ? {
           kind: "popup",
           id: popup.data.id as string,
+          series: popup.data.series as Series,
           starts_at: popup.data.starts_at as string,
           location: (popup.data.location as string | null) ?? null,
         }

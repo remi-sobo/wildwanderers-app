@@ -4,6 +4,28 @@ A running log of where the build is. Update it at the end of every work session,
 newest at the top. This is the fast answer to "where are we."
 
 ## Status
+Kids pop-ups phases 2 to 5, 2026-12-27 (PR on claude/project-thread-gy8qnv,
+spec specs/kids-popups.md, approved Dec 10). Every pop-up day has a group:
+Sunday, Kids 3 to 5, Kids K to 2nd. On a kids day Gabe can open a draft
+email with that week's park, families answer "We'll be there" with how many
+kids, and the roll has one line per kid. Kids have their own waiver, edited
+on the Days tab (the Sunday waiver can be edited there now too). Boys
+program forms no longer show the pop-up waivers.
+**Deploy order: apply all five 20261227 migrations before merging**, file
+000003 on its own before 000004 (a new enum value cannot be used in the
+transaction that adds it). Live code keeps working with them; the new code
+breaks without them. NOT applied to production yet. After: run the Supabase
+security advisor, and open each kids page once against the real database.
+Checked: unit tests, npm run test:rls (kids_popups.test.sql), types, build,
+and the screens at 390px and 1280px against a stand-in API with made-up
+rows, not a real Supabase.
+Waiting on Gabe: the kids waiver text (kids signing stays closed until it is
+added), K to 2nd ages (built as 5 to 8) and session length, whether anyone
+else takes roll (owner only now). The Sunday waiver runs through Dec 31,
+2026, and signing closes after that until its date is updated.
+Open: Palo Alto park permit rule R1-21; no written retention period yet for
+the under-13 data these screens keep.
+
 Kids pop-ups phase 1, lists a person can be on more than one of, 2026-12-10
 (PR on claude/project-thread-c1g3xm, spec specs/kids-popups.md approved by
 Remi Dec 10). Migration 20261210000001_list_memberships adds
@@ -37,7 +59,7 @@ page confirms and writes the unsubscribe, and the composer then counts
 that address as "1 unsubscribed skipped". The check's unsubscribe row
 and blank draft were removed after. First real send: the Sunday pop-up
 email went out at 3:47 PM PST to 10 addresses, 9 delivered, 1 permanent
-bounce (the address on file for Aster Kibrom). Open: fix or remove that
+bounce (one address on the list). Open: fix or remove that
 bounced address; the links CNAME still fails in Resend, so opens do not
 register.
 

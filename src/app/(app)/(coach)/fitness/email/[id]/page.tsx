@@ -97,8 +97,8 @@ export default async function EmailMessagePage({ params }: { params: Promise<{ i
         <h1 className="mt-1 font-[family-name:var(--font-display)] text-[24px] leading-tight">{message.subject}</h1>
         {message.sent_at ? <p className="mt-1 text-[14px] text-bone/80">{formatInZone(message.sent_at)}</p> : null}
         <p className="mt-3 text-[15px]">
-          {tally.sent} sent · {tally.opened} opened
-          {tally.skipped > 0 ? ` · ${tally.skipped} unsubscribed skipped` : ""}
+          {tally.sent} sent, {tally.opened} opened
+          {tally.skipped > 0 ? `, ${tally.skipped} unsubscribed skipped` : ""}
         </p>
       </section>
 
@@ -112,7 +112,7 @@ export default async function EmailMessagePage({ params }: { params: Promise<{ i
           {rows.map((r) => (
             <li key={r.id} className="flex min-h-[52px] flex-wrap items-center justify-between gap-x-3 gap-y-0.5 py-2.5 text-[14px]">
               <span className="min-w-0 truncate text-[color:var(--color-text)]">
-                {r.name ? <span className="text-forest-deep">{r.name} · </span> : null}
+                {r.name ? <span className="text-forest-deep">{r.name}, </span> : null}
                 {r.email}
               </span>
               <span className={`shrink-0 text-[13px] font-medium ${recipientTone(r.status)}`}>

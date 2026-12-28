@@ -60,7 +60,7 @@ export function planRecipients(
 
 export type AudienceCount = { willGet: number; unsubscribedSkipped: number; held: number };
 
-// The composer's live line: "8 will get this · 0 unsubscribed skipped".
+// The composer's live line: "8 will get this, 0 unsubscribed skipped".
 export function countPlan(plan: PlannedRecipient[]): AudienceCount {
   return {
     willGet: plan.filter((p) => p.status === "queued").length,

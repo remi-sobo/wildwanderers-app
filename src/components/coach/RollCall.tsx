@@ -20,6 +20,10 @@ import {
   updatePopupLocation,
   type WalkUpInput,
 } from "@/lib/popup/actions";
+import { kidsLabel, rsvpLabel } from "@/lib/popup/rsvp";
+import { SERIES, type Series } from "@/lib/popup/series";
+import { ParkEmailCard } from "@/components/coach/ParkEmailCard";
+import type { DayEmail } from "@/lib/data/outbound";
 import type { RollCall as RollCallData, RollRow } from "@/lib/data/popup";
 
 const field =
@@ -70,14 +74,17 @@ function WaiverChip({ row }: { row: RollRow }) {
   );
 }
 
-export function RollCall({ data }: { data: RollCallData }) {
+export function RollCall({ data, email = null }: { data: RollCallData; email?: DayEmail | null }) {
   const router = useRouter();
+  const info = SERIES[data.day.series];
   const [rows, setRows] = useState<RollRow[]>(data.rows);
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [showQr, setShowQr] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
+  // The family a kid is being added for, when it started from their row.
+  const [addFor, setAddFor] = useState<RollRow | null>(null);
   const [, startTransition] = useTransition();
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -87,12 +94,15 @@ export function RollCall({ data }: { data: RollCallData }) {
   const signedHere = hereRows.filter((r) => r.waiver).length;
   const q = query.trim().toLowerCase();
   const visible = useMemo(() => {
-    const match = (r: RollRow) => !q || r.name.toLowerCase().includes(q) || r.email.toLowerCase().includes(q);
+    const match = (r: RollRow) => !q || r.name.toLowerCase().includes(q) || (r.parent ?? "").toLowerCase().includes(q) || r.email.toLowerCase().includes(q);
     return {
       here: rows.filter((r) => r.here && match(r)),
       notHere: rows.filter((r) => !r.here && match(r)),
     };
   }, [rows, q]);
+  // Families who said yes come first, so the roll starts with who to expect.
+  const coming = visible.notHere.filter((r) => r.rsvp?.going);
+  const others = visible.notHere.filter((r) => !r.rsvp?.going);
   const open = rows.find((r) => r.key === openKey) ?? null;
 
   // Optimistic: change the row now, save, and put it back if the save fails.
@@ -108,6 +118,11 @@ export function RollCall({ data }: { data: RollCallData }) {
       }
       router.refresh();
     });
+  }
+
+  function startAdd(family: RollRow | null) {
+    setAddFor(family);
+    setShowAdd(true);
   }
 
   function toggleHere(r: RollRow) {
@@ -182,6 +197,29 @@ export function RollCall({ data }: { data: RollCallData }) {
 
   function Row({ r }: { r: RollRow }) {
     const earned = r.friends >= FRIENDS_FOR_FREE;
+    // A family on the list with no kid on file: the only thing to do is add one.
+    if (info.kids && !r.guestId) {
+      return (
+        <li>
+          <button type="button" onClick={() => startAdd(r)} className="flex w-full items-center gap-3 py-2.5 text-left">
+            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border-2 border-dashed border-[color:var(--border-strong)] text-forest">
+              <UserPlus size={22} aria-hidden="true" />
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col gap-1">
+              <span className="w-full truncate text-[15.5px] font-medium text-forest-deep">{displayName(r)}</span>
+              <span className="text-[13px] text-[color:var(--color-text-muted)]">
+                {[
+                  r.rsvp?.going ? `Bringing ${kidsLabel(r.rsvp.kids)}` : r.rsvp ? "Can't make it" : null,
+                  r.missing > 1 ? `Add ${r.missing} kids` : r.rsvp?.going && r.missing < r.rsvp.kids ? "Add 1 more" : "Add their kid",
+                ]
+                  .filter(Boolean)
+                  .join(". ")}
+              </span>
+            </span>
+          </button>
+        </li>
+      );
+    }
     return (
       <li className="flex items-center gap-3 py-2.5">
         <button
@@ -202,14 +240,17 @@ export function RollCall({ data }: { data: RollCallData }) {
         >
           <span className="w-full truncate text-[15.5px] font-medium text-forest-deep">
             {displayName(r)}
-            {r.age !== null ? <span className="font-normal text-[color:var(--color-text-muted)]"> · {r.age}</span> : null}
+            {r.age !== null ? <span className="font-normal text-[color:var(--color-text-muted)]">, {r.age}</span> : null}
           </span>
+          {r.parent ? (
+            <span className="w-full truncate text-[13px] text-[color:var(--color-text-muted)]">with {r.parent}</span>
+          ) : null}
           <span className="flex flex-wrap items-center gap-1.5">
             <WaiverChip row={r} />
-            {r.here && r.broughtBy ? (
+            {info.kids ? null : r.here && r.broughtBy ? (
               <span className="text-[12px] text-[color:var(--color-text-muted)]">with {nameOf(r.broughtBy)}</span>
             ) : null}
-            {r.free ? (
+            {info.kids ? null : r.free ? (
               <span className="rounded-full bg-forest px-2.5 py-1 text-[11.5px] font-semibold text-bone">Free today</span>
             ) : earned ? (
               <span className="rounded-full bg-amber px-2.5 py-1 text-[11.5px] font-semibold text-[#23170c]">
@@ -231,27 +272,30 @@ export function RollCall({ data }: { data: RollCallData }) {
   const addButton = (
     <button
       type="button"
-      onClick={() => setShowAdd(true)}
+      onClick={() => startAdd(null)}
       className="flex h-14 w-full items-center justify-center gap-2 rounded-full bg-amber text-[16px] font-semibold text-[#23170c] shadow-[var(--shadow-card)] transition-colors hover:bg-amber-deep"
     >
-      <UserPlus size={20} aria-hidden="true" /> Add someone
+      <UserPlus size={20} aria-hidden="true" /> {info.kids ? "Add a kid" : "Add someone"}
     </button>
   );
 
   return (
     <div className="flex flex-col gap-4">
-      <Link href="/fitness/popup?list=days" className="inline-flex min-h-11 items-center gap-1.5 self-start text-[13.5px] font-semibold text-forest">
-        <ArrowLeft size={16} aria-hidden="true" /> Pop-up days
+      <Link href={info.kids ? `/fitness/popup?group=${info.key}&list=days` : "/fitness/popup?list=days"} className="inline-flex min-h-11 items-center gap-1.5 self-start text-[13.5px] font-semibold text-forest">
+        <ArrowLeft size={16} aria-hidden="true" /> {info.kids ? `${info.label} days` : "Pop-up days"}
       </Link>
 
       <section className="rounded-2xl bg-forest-deep p-5 text-bone shadow-[var(--shadow-card)]">
-        <p className="eyebrow text-[color:var(--color-cream)]">Roll call</p>
+        <p className="eyebrow text-[color:var(--color-cream)]">{info.kids ? `Roll call, ${info.label}` : "Roll call"}</p>
         <p className="mt-1 min-h-[32px] font-[family-name:var(--font-display)] text-[26px] leading-tight">{dateLabel}</p>
-        <LocationLine dayId={data.day.id} location={data.day.location} />
+        <LocationLine dayId={data.day.id} location={data.day.location} placeholder={info.kids ? "Add the park" : "Add the spot"} />
+        {info.kids ? <p className="mt-2 text-[15px]">{rsvpLabel(data.rsvps)}</p> : null}
         <div className="mt-4 grid grid-cols-2 gap-3">
           <div className="rounded-xl bg-[rgba(246,241,231,0.08)] p-3">
             <p className="font-[family-name:var(--font-display)] text-[28px] leading-none">{hereRows.length}</p>
-            <p className="mt-1 text-[12.5px] text-bone/75">here, {data.onList} on the pop-up list</p>
+            <p className="mt-1 text-[12.5px] text-bone/75">
+              here, {data.onList} {info.kids ? `${data.onList === 1 ? "family" : "families"} on the list` : "on the pop-up list"}
+            </p>
           </div>
           <div className="rounded-xl bg-[rgba(246,241,231,0.08)] p-3">
             <p className="font-[family-name:var(--font-display)] text-[28px] leading-none">
@@ -270,16 +314,18 @@ export function RollCall({ data }: { data: RollCallData }) {
         </button>
       </section>
 
+      {info.kids ? <ParkEmailCard dayId={data.day.id} location={data.day.location} email={email} /> : null}
+
       {addButton}
 
       <label className="relative block">
         <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[color:var(--color-text-faint)]" aria-hidden="true" />
         <input
           className={`${field} pl-10`}
-          placeholder="Find someone"
+          placeholder={info.kids ? "Find a kid or parent" : "Find someone"}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          aria-label="Find someone"
+          aria-label={info.kids ? "Find a kid or parent" : "Find someone"}
         />
       </label>
 
@@ -300,15 +346,31 @@ export function RollCall({ data }: { data: RollCallData }) {
         </section>
       ) : null}
 
+      {coming.length > 0 ? (
+        <section className="rounded-2xl border border-[color:var(--border-hair)] bg-card px-4 py-2 shadow-[var(--shadow-card)]">
+          <p className="eyebrow pt-2 text-bark">Said they&apos;re coming</p>
+          <ul className="flex flex-col divide-y divide-[color:var(--border-hair)]">
+            {coming.map((r) => (
+              <Row key={r.key} r={r} />
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       <section className="rounded-2xl border border-[color:var(--border-hair)] bg-card px-4 py-2 shadow-[var(--shadow-card)]">
-        <p className="eyebrow pt-2 text-bark">{hereRows.length > 0 ? "Not here yet" : "On the list"}</p>
-        {visible.notHere.length === 0 ? (
+        <p className="eyebrow pt-2 text-bark">{coming.length > 0 ? "The rest of the list" : hereRows.length > 0 ? "Not here yet" : "On the list"}</p>
+        {others.length === 0 ? (
           <p className="py-4 text-[14px] text-[color:var(--color-text-muted)]">
-            {q ? "No one by that name. Add them below." : "Everyone on the list is here."}
+            {q ? "No one by that name. Add them below."
+              : info.kids && rows.length === 0
+                ? "No families on this list yet. Add a kid when they arrive."
+                : coming.length > 0
+                  ? "Everyone else on the list is here."
+                  : "Everyone on the list is here."}
           </p>
         ) : (
           <ul className="flex flex-col divide-y divide-[color:var(--border-hair)]">
-            {visible.notHere.map((r) => (
+            {others.map((r) => (
               <Row key={r.key} r={r} />
             ))}
           </ul>
@@ -321,6 +383,7 @@ export function RollCall({ data }: { data: RollCallData }) {
         <Sheet title={displayName(open)} onClose={() => setOpenKey(null)}>
           <DetailBody
             row={open}
+            kids={info.kids}
             hereRows={hereRows}
             waiverReady={data.waiverReady}
             onHere={() => toggleHere(open)}
@@ -334,7 +397,9 @@ export function RollCall({ data }: { data: RollCallData }) {
       {showQr ? (
         <Sheet title="Sign in on your phone" onClose={() => setShowQr(false)}>
           <p className="text-[14.5px] text-[color:var(--color-text)]">
-            Hold this up at the table. Guests scan it, read the waiver, and sign. Signing today checks them in too.
+            {info.kids
+              ? "Hold this up when families arrive. A parent scans it, reads the waiver, and signs for each kid. Signing today checks the kid in too."
+              : "Hold this up at the table. Guests scan it, read the waiver, and sign. Signing today checks them in too."}
           </p>
           <div
             className="mx-auto mt-4 w-full max-w-[300px] rounded-2xl bg-card p-3 [&>svg]:h-auto [&>svg]:w-full"
@@ -351,16 +416,19 @@ export function RollCall({ data }: { data: RollCallData }) {
           <p className="mt-2 break-all text-center text-[12px] text-[color:var(--color-text-faint)]">{data.signUrl}</p>
           {!data.waiverReady ? (
             <p className="mt-3 text-[13.5px] text-[color:var(--color-state-caution)]">
-              The pop-up waiver is not set up yet, so the link will ask guests to sign on paper.
+              This group&apos;s waiver is not ready for this day, so the link will not open for signing yet. Update it on the Days tab.
             </p>
           ) : null}
         </Sheet>
       ) : null}
 
       {showAdd ? (
-        <Sheet title="Add someone" onClose={() => setShowAdd(false)}>
+        <Sheet title={info.kids ? "Add a kid" : "Add someone"} onClose={() => setShowAdd(false)}>
           <WalkUpForm
             dayId={data.day.id}
+            series={data.day.series}
+            family={addFor}
+            waiverReady={data.waiverReady}
             hereRows={hereRows}
             onDone={() => {
               setShowAdd(false);
@@ -373,7 +441,7 @@ export function RollCall({ data }: { data: RollCallData }) {
   );
 }
 
-function LocationLine({ dayId, location }: { dayId: string; location: string | null }) {
+function LocationLine({ dayId, location, placeholder }: { dayId: string; location: string | null; placeholder: string }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(location ?? "");
@@ -381,7 +449,7 @@ function LocationLine({ dayId, location }: { dayId: string; location: string | n
   if (!editing) {
     return (
       <button type="button" onClick={() => setEditing(true)} className="mt-1 min-h-11 text-left text-[14px] text-bone/80 underline-offset-4 hover:underline">
-        {location ?? "Add the spot"}
+        {location ?? placeholder}
       </button>
     );
   }
@@ -413,6 +481,7 @@ function LocationLine({ dayId, location }: { dayId: string; location: string | n
 
 function DetailBody({
   row,
+  kids,
   hereRows,
   waiverReady,
   onHere,
@@ -421,6 +490,7 @@ function DetailBody({
   onPaper,
 }: {
   row: RollRow;
+  kids: boolean;
   hereRows: RollRow[];
   waiverReady: boolean;
   onHere: () => void;
@@ -433,9 +503,9 @@ function DetailBody({
   return (
     <div className="flex flex-col gap-5">
       <p className="-mt-2 break-all text-[13.5px] text-[color:var(--color-text-muted)]">
-        {row.email}
-        {row.phone ? ` · ${row.phone}` : ""}
-        {row.age !== null ? ` · age ${row.age}` : ""}
+        {[row.parent && row.parent !== row.email ? row.parent : null, row.email, row.phone, row.age !== null ? `age ${row.age}` : null]
+          .filter(Boolean)
+          .join(", ")}
       </p>
 
       <button
@@ -448,7 +518,7 @@ function DetailBody({
         {row.here ? "Not here after all" : "Mark here"}
       </button>
 
-      {row.here && row.guestId ? (
+      {!kids && row.here && row.guestId ? (
         <div>
           <label className={label} htmlFor="came-with">Came with</label>
           <select
@@ -467,7 +537,7 @@ function DetailBody({
         </div>
       ) : null}
 
-      {row.here && row.guestId ? (
+      {!kids && row.here && row.guestId ? (
         <div className="rounded-2xl bg-inset p-4">
           <p className="text-[14.5px] text-forest-deep">
             Brought {row.friends} {row.friends === 1 ? "friend" : "friends"} today.
@@ -514,7 +584,7 @@ function DetailBody({
                   {w.emergency_name}
                   {w.emergency_phone ? (
                     <>
-                      {" · "}
+                      {", "}
                       <a className="text-forest underline" href={`tel:${w.emergency_phone}`}>{w.emergency_phone}</a>
                     </>
                   ) : null}
@@ -538,7 +608,7 @@ function DetailBody({
           </button>
         ) : (
           <p className="mt-2 text-[13.5px] text-[color:var(--color-text-muted)]">
-            {waiverReady ? "Mark them here first, then record a paper waiver, or have them scan the QR." : "The pop-up waiver is not set up yet."}
+            {waiverReady ? "Mark them here first, then record a paper waiver, or have them scan the QR." : "This group's waiver is not ready for this day. Update it on the Days tab."}
           </p>
         )}
       </div>
@@ -546,17 +616,32 @@ function DetailBody({
   );
 }
 
-function WalkUpForm({ dayId, hereRows, onDone }: { dayId: string; hereRows: RollRow[]; onDone: () => void }) {
+function WalkUpForm({
+  dayId,
+  series,
+  family,
+  waiverReady,
+  hereRows,
+  onDone,
+}: {
+  dayId: string;
+  series: Series;
+  family: RollRow | null;
+  waiverReady: boolean;
+  hereRows: RollRow[];
+  onDone: () => void;
+}) {
+  const { kids, minAge, maxAge } = SERIES[series];
   const [f, setF] = useState<WalkUpInput>({
     name: "",
-    email: "",
-    phone: "",
+    email: family?.email ?? "",
+    phone: family?.phone ?? "",
     age: "",
     cameWith: null,
     joinList: false,
     paperWaiver: false,
   });
-  const [minor, setMinor] = useState(false);
+  const [minor, setMinor] = useState(kids);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const set = <K extends keyof WalkUpInput>(k: K, v: WalkUpInput[K]) => setF((p) => ({ ...p, [k]: v }));
@@ -575,7 +660,7 @@ function WalkUpForm({ dayId, hereRows, onDone }: { dayId: string; hereRows: Roll
       }}
     >
       <div>
-        <label className={label} htmlFor="wu-name">Name</label>
+        <label className={label} htmlFor="wu-name">{kids ? "Kid's name" : "Name"}</label>
         <input id="wu-name" className={field} autoFocus value={f.name} onChange={(e) => set("name", e.target.value)} />
       </div>
       <div>
@@ -587,19 +672,21 @@ function WalkUpForm({ dayId, hereRows, onDone }: { dayId: string; hereRows: Roll
         <label className={label} htmlFor="wu-phone">Phone (optional)</label>
         <input id="wu-phone" className={field} type="tel" value={f.phone} onChange={(e) => set("phone", e.target.value)} />
       </div>
-      <label className="flex min-h-12 items-center gap-3 text-[15px] text-ink">
-        <input type="checkbox" className="h-5 w-5 accent-[color:var(--color-forest)]" checked={minor}
-          onChange={(e) => setMinor(e.target.checked)} />
-        Under 18
-      </label>
+      {kids ? null : (
+        <label className="flex min-h-12 items-center gap-3 text-[15px] text-ink">
+          <input type="checkbox" className="h-5 w-5 accent-[color:var(--color-forest)]" checked={minor}
+            onChange={(e) => setMinor(e.target.checked)} />
+          Under 18
+        </label>
+      )}
       {minor ? (
         <div>
-          <label className={label} htmlFor="wu-age">Age (10 and up)</label>
+          <label className={label} htmlFor="wu-age">{kids ? `Age (${minAge} to ${maxAge})` : "Age (10 and up)"}</label>
           <input id="wu-age" className={field} inputMode="numeric" value={f.age}
             onChange={(e) => set("age", e.target.value.replace(/\D/g, "").slice(0, 2))} />
         </div>
       ) : null}
-      {hereRows.some((r) => r.guestId) ? (
+      {!kids && hereRows.some((r) => r.guestId) ? (
         <div>
           <label className={label} htmlFor="wu-with">Came with</label>
           <select id="wu-with" className={field} value={f.cameWith ?? ""} onChange={(e) => set("cameWith", e.target.value || null)}>
@@ -614,16 +701,21 @@ function WalkUpForm({ dayId, hereRows, onDone }: { dayId: string; hereRows: Roll
           </select>
         </div>
       ) : null}
-      <label className="flex min-h-12 items-center gap-3 text-[15px] text-ink">
-        <input type="checkbox" className="h-5 w-5 accent-[color:var(--color-forest)]" checked={f.joinList}
-          onChange={(e) => set("joinList", e.target.checked)} />
-        They said yes to the pop-up email list
-      </label>
-      <label className="flex min-h-12 items-center gap-3 text-[15px] text-ink">
-        <input type="checkbox" className="h-5 w-5 accent-[color:var(--color-forest)]" checked={f.paperWaiver}
-          onChange={(e) => set("paperWaiver", e.target.checked)} />
-        They signed the paper waiver
-      </label>
+      {/* A family opened from the list is already on it. */}
+      {family ? null : (
+        <label className="flex min-h-12 items-center gap-3 text-[15px] text-ink">
+          <input type="checkbox" className="h-5 w-5 accent-[color:var(--color-forest)]" checked={f.joinList}
+            onChange={(e) => set("joinList", e.target.checked)} />
+          {kids ? "The parent said yes to this group's email list" : "They said yes to the pop-up email list"}
+        </label>
+      )}
+      {waiverReady ? (
+        <label className="flex min-h-12 items-center gap-3 text-[15px] text-ink">
+          <input type="checkbox" className="h-5 w-5 accent-[color:var(--color-forest)]" checked={f.paperWaiver}
+            onChange={(e) => set("paperWaiver", e.target.checked)} />
+          {kids ? "The parent signed the paper waiver" : "They signed the paper waiver"}
+        </label>
+      ) : null}
       {error ? <p role="alert" className="text-[14px] text-[color:var(--color-state-error)]">{error}</p> : null}
       <button
         type="submit"

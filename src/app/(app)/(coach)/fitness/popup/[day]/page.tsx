@@ -1,4 +1,6 @@
 import { notFound } from "next/navigation";
+import { getDayEmail } from "@/lib/data/outbound";
+import { SERIES } from "@/lib/popup/series";
 import { getRollCall } from "@/lib/data/popup";
 import { RollCall } from "@/components/coach/RollCall";
 
@@ -9,5 +11,6 @@ export default async function PopupDayPage({ params }: { params: Promise<{ day: 
   if (!/^[0-9a-f-]{36}$/i.test(day)) notFound();
   const data = await getRollCall(day);
   if (!data) notFound();
-  return <RollCall data={data} />;
+  const email = SERIES[data.day.series].kids ? await getDayEmail(day) : null;
+  return <RollCall data={data} email={email} />;
 }

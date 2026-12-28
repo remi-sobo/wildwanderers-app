@@ -96,8 +96,21 @@ describe("renderEmail", () => {
     expect(out.html).toContain('<a href="https://app.test/unsubscribe/tok"');
     expect(out.html.indexOf("Unsubscribe")).toBeLessThan(out.html.indexOf("Strong hands, soft hearts."));
     expect(out.html).toContain(">wildwanderers.life</a>");
-    expect(out.text).toContain("Unsubscribe: https://app.test/unsubscribe/tok\nStrong hands, soft hearts. · wildwanderers.life");
+    expect(out.text).toContain("Unsubscribe: https://app.test/unsubscribe/tok\nStrong hands, soft hearts. | wildwanderers.life");
     expect(siteLabel("https://wildwanderers.life/")).toBe("wildwanderers.life");
+  });
+});
+
+describe("renderEmail with a kids day's button", () => {
+  const base = { body: "Hi", unsubscribeUrl: "https://app.test/unsubscribe/tok", siteUrl: "https://wildwanderers.life" };
+  it("puts the family's own link after the message and before the footer", () => {
+    const { html, text } = renderEmail({ ...base, rsvpUrl: "https://app.test/popup/rsvp/abc" });
+    expect(html).toContain('href="https://app.test/popup/rsvp/abc"');
+    expect(html.indexOf("We'll be there")).toBeLessThan(html.indexOf("Unsubscribe"));
+    expect(text).toContain("We'll be there: https://app.test/popup/rsvp/abc\n\n--\nUnsubscribe:");
+  });
+  it("is not there otherwise", () => {
+    expect(renderEmail(base).html).not.toContain("We'll be there");
   });
 });
 

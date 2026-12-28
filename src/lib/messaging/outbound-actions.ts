@@ -5,12 +5,14 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getSessionProfile } from "@/lib/auth/get-profile";
 import { checkSchedule } from "@/lib/messaging/quiet-hours";
 import { findPlaceholder } from "@/lib/messaging/zone-time";
+import { AUDIENCES, audienceForSeries, type Audience } from "@/lib/messaging/audiences";
+import { parkDraft } from "@/lib/popup/park-email";
+import { SERIES, type Series } from "@/lib/popup/series";
 import type { AudienceCount } from "@/lib/messaging/recipients";
 import {
   previewAudience,
   sendMessage,
   sendTestEmail,
-  type Audience,
   type CustomContact,
 } from "@/lib/messaging/sendEmail";
 
@@ -22,7 +24,6 @@ import {
 
 export type ActionResult = { error: string | null };
 
-const AUDIENCES: Audience[] = ["popup_list", "clients", "custom"];
 const EDITABLE = ["draft", "scheduled", "failed"];
 const MAX_SUBJECT = 200;
 const MAX_BODY = 20_000;
@@ -84,6 +85,58 @@ export async function createDraft(): Promise<{ id: string | null; error: string 
   return { id: (data as { id: string }).id, error: null };
 }
 
+// "Send this week's park" on a kids day. Opens a draft to that group, filled
+// in from the day. It sends nothing: the owner checks it and presses Send in
+// the composer. A draft already started for the day is reopened, not doubled.
+export async function createParkDraft(dayId: string): Promise<{ id: string | null; error: string | null }> {
+  const ctx = await ownerContext();
+  if (!ctx) return { id: null, error: "You are signed out." };
+  if (!UUID_RE.test(dayId)) return { id: null, error: "That day was not found." };
+  const admin = createAdminClient();
+  const [{ data: found }, { data: org }] = await Promise.all([
+    admin
+      .from("popup_days")
+      .select("id, series, starts_at, ends_at, location")
+      .eq("id", dayId)
+      .eq("org_id", ctx.orgId)
+      .maybeSingle(),
+    admin.from("organizations").select("name").eq("id", ctx.orgId).maybeSingle(),
+  ]);
+  const day = found as { id: string; series: Series; starts_at: string; ends_at: string | null; location: string | null } | null;
+  if (!day || !SERIES[day.series].kids) return { id: null, error: "That day was not found." };
+  if (!day.location?.trim()) return { id: null, error: "Add the park first, then send it." };
+
+  const { data: open, error: openError } = await admin
+    .from("outbound_messages")
+    .select("id")
+    .eq("org_id", ctx.orgId)
+    .eq("popup_day_id", day.id)
+    .in("status", EDITABLE)
+    .order("created_at", { ascending: false })
+    .limit(1);
+  if (openError) return { id: null, error: "The email did not open. Try again." };
+  const existing = (open as { id: string }[] | null)?.[0];
+  if (existing) return { id: existing.id, error: null };
+
+  const { subject, body } = parkDraft(day, (org as { name: string } | null)?.name ?? "");
+  const { data, error } = await admin
+    .from("outbound_messages")
+    .insert({
+      org_id: ctx.orgId,
+      audience: audienceForSeries(day.series),
+      popup_day_id: day.id,
+      subject,
+      body,
+      created_by: ctx.userId,
+    })
+    .select("id")
+    .single();
+  if (error || !data) return { id: null, error: "The email did not start. Try again." };
+  refresh();
+  revalidatePath(`/fitness/popup/${day.id}`);
+  return { id: (data as { id: string }).id, error: null };
+}
+
 export type DraftInput = { audience: Audience; picks: CustomContact[]; subject: string; body: string };
 
 export async function saveDraft(id: string, input: DraftInput): Promise<ActionResult> {
@@ -141,7 +194,7 @@ export async function countAudience(audience: Audience, picks: CustomContact[]):
 }
 
 // One copy to the signed-in owner, nobody else.
-export async function sendTestToMe(input: { subject: string; body: string }): Promise<ActionResult> {
+export async function sendTestToMe(input: { subject: string; body: string; rsvp?: boolean }): Promise<ActionResult> {
   const ctx = await ownerContext();
   if (!ctx) return { error: "You are signed out." };
   if (!ctx.email) return { error: "Your account has no email address to send a test to." };
@@ -150,6 +203,7 @@ export async function sendTestToMe(input: { subject: string; body: string }): Pr
     to: ctx.email,
     subject: String(input.subject ?? "").slice(0, MAX_SUBJECT),
     body: String(input.body ?? "").slice(0, MAX_BODY),
+    rsvp: input.rsvp === true,
     actorId: ctx.userId,
   });
   return { error: res.error };

@@ -10,6 +10,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { SERIES } from "@/lib/popup/series";
 import type { BusinessHomeData, ComingUp } from "@/lib/data/business-home";
 import {
   DIRECTORY,
@@ -35,7 +36,7 @@ function plural(n: number, one: string, many: string) {
 
 function comingUpTitle(c: ComingUp): string {
   return c.kind === "popup"
-    ? `Pop-up, ${formatWhen(c.starts_at)}`
+    ? `${SERIES[c.series].kids ? SERIES[c.series].label : "Pop-up"}, ${formatWhen(c.starts_at)}`
     : `${c.program_name}, ${formatWhen(c.starts_at)}`;
 }
 

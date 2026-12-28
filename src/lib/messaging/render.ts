@@ -3,6 +3,7 @@
 // so the preview is exactly what gets sent, footer included.
 
 export const FOOTER_TAGLINE = "Strong hands, soft hearts.";
+export const RSVP_LABEL = "We'll be there";
 
 const INK = "#2A2118";
 const BARK = "#6B4A2E";
@@ -16,6 +17,8 @@ export type RenderInput = {
   unsubscribeUrl: string;
   // The public site shown in the footer, e.g. https://wildwanderers.life
   siteUrl: string;
+  // The recipient's own "We'll be there" link, on a kids group's email.
+  rsvpUrl?: string | null;
 };
 
 export type Rendered = { html: string; text: string };
@@ -82,6 +85,12 @@ export function renderEmail(input: RenderInput): Rendered {
     )
     .join("\n");
 
+  // Between the message and the footer, so it cannot be edited out by accident.
+  const rsvp = input.rsvpUrl
+    ? `
+<p style="margin:8px 0 24px 0;"><a href="${escapeHtml(input.rsvpUrl)}" style="display:inline-block;padding:14px 28px;border-radius:999px;background:#D98A3A;color:#23170C;font-weight:600;text-decoration:none;">${RSVP_LABEL}</a></p>`
+    : "";
+
   const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /></head>
 <body style="margin:0;padding:0;background:${BONE};">
@@ -89,18 +98,18 @@ export function renderEmail(input: RenderInput): Rendered {
     <tr><td align="center" style="padding:24px 12px;">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
         <tr><td style="padding:8px 12px 8px 12px;font-family:${FONT};font-size:16px;line-height:1.6;color:${INK};">
-${paragraphs}
+${paragraphs}${rsvp}
         </td></tr>
         <tr><td style="padding:16px 12px 8px 12px;border-top:1px solid #E7D9BF;font-family:${FONT};font-size:12px;line-height:1.6;color:${BARK};">
           <a href="${escapeHtml(input.unsubscribeUrl)}" style="color:${BARK};">Unsubscribe</a><br />
-          ${escapeHtml(FOOTER_TAGLINE)} · <a href="${escapeHtml(input.siteUrl)}" style="color:${BARK};">${escapeHtml(label)}</a>
+          ${escapeHtml(FOOTER_TAGLINE)} | <a href="${escapeHtml(input.siteUrl)}" style="color:${BARK};">${escapeHtml(label)}</a>
         </td></tr>
       </table>
     </td></tr>
   </table>
 </body></html>`;
 
-  const text = `${body}\n\n--\nUnsubscribe: ${input.unsubscribeUrl}\n${FOOTER_TAGLINE} · ${label}\n`;
+  const text = `${body}\n\n${input.rsvpUrl ? `${RSVP_LABEL}: ${input.rsvpUrl}\n\n` : ""}--\nUnsubscribe: ${input.unsubscribeUrl}\n${FOOTER_TAGLINE} | ${label}\n`;
 
   return { html, text };
 }

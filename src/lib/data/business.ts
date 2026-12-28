@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { formatMoney } from "@/lib/business/format";
 import type { Task } from "@/lib/data/tasks";
+import type { Series } from "@/lib/popup/series";
 
 export { formatMoney };
 export type { Task };
@@ -365,11 +366,10 @@ export async function getNewInquiries(): Promise<LeadInquiry[]> {
 }
 
 // ── Subscriber lists (the pop-up and the library) ───────────
-// Read-only view of a list (list_memberships): 'saturday' is the Sunday
-// pop-up list, 'trailhead' the library list. A person can be on both. Owner
-// RLS on both tables scopes the read to the owner's org.
-export type SubscriberSource = "saturday" | "trailhead";
-const LIST_KEY: Record<SubscriberSource, string> = { saturday: "popup_sunday", trailhead: "library" };
+// Read-only view of one list (list_memberships): a pop-up group's or the
+// library's. A person can be on more than one. Owner RLS on both tables
+// scopes the read to the owner's org.
+export type ListKey = Series | "library";
 
 export type Subscriber = {
   id: string;
@@ -378,12 +378,12 @@ export type Subscriber = {
   created_at: string;
 };
 
-export async function getSubscribers(source: SubscriberSource): Promise<Subscriber[]> {
+export async function getSubscribers(list: ListKey): Promise<Subscriber[]> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("list_memberships")
     .select("library_subscribers!inner(id, email, name, created_at)")
-    .eq("list_key", LIST_KEY[source])
+    .eq("list_key", list)
     .order("created_at", { ascending: false });
   return ((data ?? []) as unknown as { library_subscribers: Subscriber }[]).map((m) => m.library_subscribers);
 }

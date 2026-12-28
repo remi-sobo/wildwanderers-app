@@ -4,6 +4,11 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { auditLog } from "@/lib/audit/log";
 import { baseUrl, renderEmail } from "@/lib/messaging/render";
 import { signUnsubscribeToken } from "@/lib/messaging/unsubscribe-token";
+import { seriesForAudience, type Audience } from "@/lib/messaging/audiences";
+import { carriesRsvp } from "@/lib/popup/rsvp";
+import { parkEmailProblem } from "@/lib/popup/park-email";
+import { signRsvpToken } from "@/lib/popup/rsvp-token";
+import type { Series } from "@/lib/popup/series";
 import { findPlaceholder } from "@/lib/messaging/zone-time";
 import {
   countPlan,
@@ -38,7 +43,7 @@ import {
 //                           Falls back to LIBRARY_FROM. Resend's shared test
 //                           sender (resend.dev) is refused.
 //   WW_REPLY_TO             optional Reply-To, so replies reach a real inbox
-//   UNSUBSCRIBE_SECRET      signs the unsubscribe links
+//   UNSUBSCRIBE_SECRET      signs the unsubscribe and "We'll be there" links
 //   MESSAGING_TEST_ONLY_TO  optional comma list; when set, only these
 //                           addresses are ever sent to
 //   NEXT_PUBLIC_APP_URL, NEXT_PUBLIC_MARKETING_URL
@@ -50,7 +55,6 @@ const DEFAULT_APP_URL = "https://app.wildwanderers.life";
 const DEFAULT_SITE_URL = "https://wildwanderers.life";
 const SENT_STATUSES = ["sent", "delivered", "opened"];
 
-export type Audience = "popup_list" | "clients" | "custom";
 export type CustomContact = { type: "subscriber" | "client"; id: string };
 
 type Config = {
@@ -148,16 +152,19 @@ async function clientContacts(admin: Admin, orgId: string, onlyIds: string[] | n
   });
 }
 
-async function subscriberContacts(admin: Admin, orgId: string, onlyIds: string[] | null): Promise<Contact[]> {
-  let ids = onlyIds;
-  if (!ids) {
-    // The pop-up list is everyone on the Sunday list (list_memberships),
-    // whichever door they first came through.
+// Subscribers by id, or everyone on one pop-up group's list.
+async function subscriberContacts(admin: Admin, orgId: string, from: { ids: string[] } | { list: Series }): Promise<Contact[]> {
+  let ids: string[];
+  if ("ids" in from) {
+    ids = from.ids;
+  } else {
+    // A group's list is its list_memberships, whichever door each person
+    // first came through.
     const { data, error } = await admin
       .from("list_memberships")
       .select("subscriber_id")
       .eq("org_id", orgId)
-      .eq("list_key", "popup_sunday");
+      .eq("list_key", from.list);
     if (error) throw new ListReadError("the subscriber list");
     ids = ((data ?? []) as { subscriber_id: string }[]).map((m) => m.subscriber_id);
     if (ids.length === 0) return [];
@@ -175,13 +182,14 @@ export async function resolveAudience(
   audience: Audience,
   custom: CustomContact[],
 ): Promise<Contact[]> {
-  if (audience === "popup_list") return subscriberContacts(admin, orgId, null);
+  const series = seriesForAudience(audience);
+  if (series) return subscriberContacts(admin, orgId, { list: series });
   if (audience === "clients") return clientContacts(admin, orgId, null);
   const picks = Array.isArray(custom) ? custom : [];
   const subIds = picks.filter((p) => p?.type === "subscriber" && typeof p.id === "string").map((p) => p.id);
   const clientIds = picks.filter((p) => p?.type === "client" && typeof p.id === "string").map((p) => p.id);
   const [subs, clients] = await Promise.all([
-    subIds.length ? subscriberContacts(admin, orgId, subIds) : Promise.resolve([]),
+    subIds.length ? subscriberContacts(admin, orgId, { ids: subIds }) : Promise.resolve([]),
     clientIds.length ? clientContacts(admin, orgId, clientIds) : Promise.resolve([]),
   ]);
   return [...subs, ...clients];
@@ -236,6 +244,8 @@ const outcome = (result: SendOutcome["result"], error: string | null = null, cou
   ...counts,
 });
 
+type PendingRow = { id: string; email: string; status: string; contact_type: "subscriber" | "client"; contact_id: string };
+
 type MessageRow = {
   id: string;
   org_id: string;
@@ -247,6 +257,8 @@ type MessageRow = {
   status: string;
   sent_at: string | null;
   updated_at: string;
+  popup_day_id: string | null;
+  popup_day: { series: Series; starts_at: string; ends_at: string | null; location: string | null } | null;
 };
 
 export async function sendMessage(
@@ -263,10 +275,10 @@ export async function sendMessage(
 
   const { data: found } = await admin
     .from("outbound_messages")
-    .select("id, org_id, channel, audience, custom_contacts, subject, body, status, sent_at, updated_at")
+    .select("id, org_id, channel, audience, custom_contacts, subject, body, status, sent_at, updated_at, popup_day_id, popup_day:popup_days(series, starts_at, ends_at, location)")
     .eq("id", messageId)
     .maybeSingle();
-  const message = found as MessageRow | null;
+  const message = found as unknown as MessageRow | null;
   if (!message) return outcome("failed", "That message was not found.");
   const retrying = message.status === "sent" && opts.retryFailed === true;
   if (message.status === "sent" && !retrying) return outcome("noop");
@@ -278,6 +290,14 @@ export async function sendMessage(
   // whether a person pressed send or the schedule came due.
   const blank = findPlaceholder(message.subject, message.body);
   if (blank) return outcome("failed", `There is still a blank to fill in: ${blank}`);
+
+  const hasRsvp = carriesRsvp(message.audience, message.popup_day?.series ?? null);
+  const stale = parkEmailProblem(
+    message.body,
+    message.popup_day,
+    hasRsvp && (message.audience !== "custom" || message.custom_contacts.every((c) => c.type === "subscriber")),
+  );
+  if (stale) return outcome("failed", stale);
 
   // Claim it. Whoever moves the row to 'sending' first sends; a racing run
   // finds nothing to claim and stops. A run that died mid-send is picked back
@@ -319,6 +339,7 @@ export async function sendMessage(
   } catch {
     return handBack();
   }
+  const rsvpDayId = hasRsvp ? message.popup_day_id : null;
   const inPlan = new Set(plan.map((p) => p.email));
   if (!retrying) {
     if (!resuming) {
@@ -364,14 +385,14 @@ export async function sendMessage(
 
   const { data: pendingRows, error: pendingError } = await admin
     .from("outbound_message_recipients")
-    .select("id, email, status")
+    .select("id, email, status, contact_type, contact_id")
     .eq("message_id", messageId)
     .in("status", ["queued", "failed"]);
   if (pendingError) return handBack();
   // The rows say who is waiting. The lists in hand have the last word: nobody
   // unsubscribed is sent to, and on a fresh send nobody outside today's
   // audience is, whatever the rows say.
-  let pending = ((pendingRows ?? []) as { id: string; email: string; status: string }[]).filter(
+  let pending = ((pendingRows ?? []) as PendingRow[]).filter(
     (r) => !goneSet.has(normalizeEmail(r.email)) && (retrying || resuming || inPlan.has(r.email)),
   );
 
@@ -391,7 +412,12 @@ export async function sendMessage(
     const chunk = pending.slice(i, i + BATCH_LIMIT);
     const payload = chunk.map((r) => {
       const unsub = unsubscribeUrl(config, message.org_id, r.email, messageId);
-      const { html, text } = renderEmail({ body: message.body, unsubscribeUrl: unsub, siteUrl: config.siteUrl });
+      // A subscriber on a kids group's email gets their own answer link.
+      const rsvpUrl =
+        rsvpDayId && r.contact_type === "subscriber"
+          ? `${config.appUrl}/popup/rsvp/${signRsvpToken({ dayId: rsvpDayId, subscriberId: r.contact_id }, config.unsubscribeSecret)}`
+          : null;
+      const { html, text } = renderEmail({ body: message.body, unsubscribeUrl: unsub, siteUrl: config.siteUrl, rsvpUrl });
       return {
         from: config.from,
         to: [r.email],
@@ -515,6 +541,8 @@ export async function sendTestEmail(input: {
   to: string;
   subject: string;
   body: string;
+  // Show the "We'll be there" button, on a link that answers nothing.
+  rsvp?: boolean;
   actorId?: string | null;
 }): Promise<TestOutcome> {
   const cfg = readConfig();
@@ -539,7 +567,12 @@ export async function sendTestEmail(input: {
   if (gone && gone.length > 0) return { ok: false, error: "That address has unsubscribed, so nothing was sent to it." };
 
   const unsub = unsubscribeUrl(config, input.orgId, to, null);
-  const { html, text } = renderEmail({ body: input.body, unsubscribeUrl: unsub, siteUrl: config.siteUrl });
+  const { html, text } = renderEmail({
+    body: input.body,
+    unsubscribeUrl: unsub,
+    siteUrl: config.siteUrl,
+    rsvpUrl: input.rsvp ? `${config.appUrl}/popup/rsvp/test` : null,
+  });
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
