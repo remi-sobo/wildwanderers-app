@@ -1,3 +1,6 @@
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import withPWAInit from "@ducanh2912/next-pwa";
 
 // Service worker for the installable app (the next-pwa line in the stack,
@@ -6,7 +9,34 @@ import withPWAInit from "@ducanh2912/next-pwa";
 const withPWA = withPWAInit({
   dest: "public",
   disable: process.env.NODE_ENV === "development",
+  // The version check must reach the server or fail. An old cached answer
+  // would offer a refresh that is not there.
+  extendDefaultRuntimeCaching: true,
+  workboxOptions: {
+    runtimeCaching: [
+      {
+        urlPattern: ({ sameOrigin, url }) => sameOrigin && url.pathname === "/api/whats-new",
+        handler: "NetworkOnly",
+        options: { cacheName: "whats-new" },
+      },
+    ],
+  },
 });
+
+// The version an open page compares itself with (specs/whats-new.md): a
+// fingerprint of the code that ships, so a merge that only touches docs or
+// tests asks nobody to refresh.
+function buildFingerprint() {
+  const hash = createHash("sha256");
+  const files = readdirSync("src", { recursive: true, withFileTypes: true })
+    .filter((e) => e.isFile() && !/\.test\.tsx?$/.test(e.name))
+    .map((e) => join(e.parentPath, e.name))
+    .sort();
+  for (const f of [...files, "next.config.mjs", "package-lock.json"]) {
+    hash.update(f).update("\0").update(readFileSync(f)).update("\0");
+  }
+  return hash.digest("hex").slice(0, 16);
+}
 
 /** @type {import('next').NextConfig} */
 // Baseline security headers on every response. The CSP is report-only for
@@ -39,6 +69,7 @@ const securityHeaders = [
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  env: { APP_BUILD: buildFingerprint() },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
