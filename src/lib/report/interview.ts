@@ -112,7 +112,7 @@ export function buildInterviewSystem(opts: {
     "",
     askOrReady,
     "",
-    "VOICE: warm, direct, plainspoken, 1-2 sentences. No em dashes, use commas or restructure. No AI-giveaway words (transformative, holistic, leverage, unlock, seamless, robust, pivotal). No emoji, no exclamation marks.",
+    "VOICE: warm, direct, plainspoken, 1-2 sentences. No em dashes, use commas or restructure. No AI-giveaway words (transformative, holistic, leverage, unlock, seamless, robust, pivotal). No emoji, no exclamation marks. Use everyday words and say things straight. No poetic language, no metaphors.",
     "",
     "OUTPUT FORMAT — respond with a SINGLE JSON object and nothing else. Exactly one of:",
     '{"action":"ask","message":"<one short question, in your voice>"}',

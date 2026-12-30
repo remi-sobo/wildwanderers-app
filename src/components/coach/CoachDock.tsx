@@ -150,7 +150,7 @@ export function CoachDock({ clients, configured }: { clients: CoachClient[]; con
                       Scout
                     </h2>
                     <p className="mt-1 text-[12.5px] text-bone/65">
-                      Your assistant. Drafts and summaries, always your call.
+                      Scout writes drafts and summaries. You decide what to use.
                     </p>
                   </div>
                 </div>
@@ -169,10 +169,9 @@ export function CoachDock({ clients, configured }: { clients: CoachClient[]; con
             <div className="flex-1 overflow-y-auto pb-safe-6 pl-6 pr-safe-6 pt-6">
               {!configured ? (
                 <div className="rounded-2xl border border-[color:var(--border-hair)] bg-card p-5 text-[13.5px] leading-[1.55] text-[color:var(--color-text-muted)] shadow-[var(--shadow-card)]">
-                  Scout is not switched on yet. Once the API key is set in the
-                  deployment, Scout can summarize a client and draft workouts for
-                  you to review. Everything it drafts stays a draft until you
-                  approve it.
+                  Scout is not set up yet. Once it is, it can summarize a client and
+                  draft workouts for you to review. Everything it drafts stays a draft
+                  until you approve it.
                 </div>
               ) : null}
 
@@ -213,8 +212,8 @@ export function CoachDock({ clients, configured }: { clients: CoachClient[]; con
                       </h3>
                     </div>
                     <p className="mb-3 text-[13px] text-[color:var(--color-text-muted)]">
-                      A fast read on where they are, from their training and
-                      wellness. A progress read, never a medical assessment.
+                      A quick summary of how they are doing, from their training and
+                      wellness. It is not a medical assessment.
                     </p>
                     <button
                       type="button"
@@ -236,7 +235,7 @@ export function CoachDock({ clients, configured }: { clients: CoachClient[]; con
                           {answer}
                         </p>
                         <p className="mt-3 text-[11.5px] text-[color:var(--color-text-faint)]">
-                          For you, not the client. A progress read, not a medical
+                          This is for you, not the client. It is not a medical
                           assessment.
                         </p>
                       </div>

@@ -162,9 +162,9 @@ export function PlanBuilder({
         <div className="flex items-start gap-3 rounded-2xl border border-amber/40 bg-amber/10 px-5 py-4">
           <Sparkles size={17} className="mt-0.5 shrink-0 text-amber-deep" aria-hidden="true" />
           <p className="text-[13.5px] leading-[1.55] text-forest-deep">
-            The client built this workout themselves and sent it for your eyes.
-            Tweak it if that helps, save, and mark it reviewed from their Drafts
-            list. It stays their own workout, never their plan.
+            The client built this workout themselves and sent it for you to review.
+            Change it if you want, save it, and mark it reviewed from their Drafts list.
+            It stays their own workout, separate from their plan.
           </p>
         </div>
       ) : fromCoach ? (
@@ -203,7 +203,7 @@ export function PlanBuilder({
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="Plan title, e.g. Foundations — Weeks 1 to 4"
+            placeholder="Plan title, e.g. Foundations, weeks 1 to 4"
             className={`${fieldClass} w-full`}
           />
           <input

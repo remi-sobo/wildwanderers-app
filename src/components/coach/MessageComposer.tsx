@@ -330,7 +330,7 @@ export function MessageComposer({
 
       {/* Preview */}
       <section className={card}>
-        <p className={label}>What lands in the inbox</p>
+        <p className={label}>What people will see</p>
         <p className="mt-2 text-[15px] font-semibold text-forest-deep">{subject || "No subject yet"}</p>
         <iframe
           title="Email preview"
@@ -350,7 +350,7 @@ export function MessageComposer({
         {confirm === "now" ? (
           <div className="flex flex-col gap-3">
             <p className="text-[15px] text-forest-deep">
-              Send this to {people(willGet)} now? It cannot be pulled back.
+              Send this to {people(willGet)} now? You can&apos;t undo this.
             </p>
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={send} disabled={pending} className={primary}>

@@ -11,15 +11,15 @@ export function WeekCadenceCard({ cadence }: { cadence: Cadence }) {
   let eyebrow: string;
   let line: string;
   if (!cadence.everPublished) {
-    eyebrow = "The library is open";
-    line = "Publish your first trail note and it shows up here, in the app and on the site.";
+    eyebrow = "No posts yet";
+    line = "Publish your first post and it will show up here, in the app, and on the site.";
   } else if (posted) {
     eyebrow = "This week";
-    line = "You have posted a trail note this week. Nice. Add another anytime.";
+    line = "You posted this week. You can add another any time.";
   } else {
     const d = cadence.daysSince ?? 0;
     eyebrow = "This week";
-    line = `It has been ${d} ${d === 1 ? "day" : "days"} since your last trail note. A short one keeps the trail warm.`;
+    line = `It has been ${d} ${d === 1 ? "day" : "days"} since your last post. A short one is fine.`;
   }
 
   return (

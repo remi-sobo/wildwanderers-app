@@ -4,6 +4,13 @@ A running log of where the build is. Update it at the end of every work session,
 newest at the top. This is the fast answer to "where are we."
 
 ## Status
+Plain words sweep, 2026-12-30 (PR on claude/project-thread-zdfncp, Remi's ask):
+labels, empty screens, help text and the wording rules in Scout's prompts now
+use everyday words, nothing poetic. New copy should match. Left alone on
+purpose: "Alongside" (Gabe's word), "Strong hands, soft hearts." in the email
+footer, the Trailhead Library name, waivers, posts and the consent details.
+No migration.
+
 iPhone Duo fit, 2026-12-27 (PR on claude/project-thread-c01ffg, plan approved
 by Remi the same day). Anything that touches the edge of the screen uses the
 `-safe-` utilities in globals.css, so nothing sits under the clock and camera

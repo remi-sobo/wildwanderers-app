@@ -466,7 +466,7 @@ export function TasksBoard({
               Undated <span className="font-normal text-[color:var(--color-text-faint)]">· {undated.length}</span>
             </button>
             <p className="mt-0.5 text-[12.5px] text-[color:var(--color-text-muted)]">
-              These sit off the timeline until they get a date. Open one and give it a week.
+              These don&apos;t show on the timeline until they have a date. Open one to add it.
             </p>
             {showUndated ? <div className="mt-2">{rows(undated, programBucketSubtitle)}</div> : null}
           </section>
@@ -566,7 +566,7 @@ export function TasksBoard({
             <div className="rounded-2xl border border-[color:var(--border-hair)] bg-card p-6 text-[14px] leading-[1.55] text-[color:var(--color-text-muted)] shadow-[var(--shadow-card)]">
               <ListChecks size={18} className="mb-2 text-[color:var(--color-text-faint)]" aria-hidden="true" />
               Nothing here yet. Add a task above, or from any lead, client,
-              customer, or the boys program, and it lands on this board.
+              customer, or the boys program, and it will show up here.
             </div>
           ) : (
             programSections([...PROGRAMS])

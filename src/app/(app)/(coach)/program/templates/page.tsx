@@ -8,7 +8,7 @@ import {
 } from "@/lib/coach/template-actions";
 import { EmptyState } from "@/components/ui/EmptyState";
 
-export const metadata = { title: "Templates — Wild Wanderers" };
+export const metadata = { title: "Templates | Wild Wanderers" };
 
 function formatDay(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
@@ -40,9 +40,9 @@ export default async function TemplatesPage() {
       </div>
 
       {templates.length === 0 ? (
-        <EmptyState icon={LayoutTemplate} title="Your templates gather here.">
-          In the plan builder, choose Save as a template and it lands here,
-          ready to start any client&apos;s next plan.
+        <EmptyState icon={LayoutTemplate} title="No templates yet.">
+          In the plan builder, choose Save as a template and it will show up here. You
+          can use it to start any client&apos;s next plan.
         </EmptyState>
       ) : (
         <ul className="flex flex-col gap-2.5">

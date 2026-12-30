@@ -51,8 +51,9 @@ export default async function EditMovementPage({ params }: { params: Promise<{ i
         </h1>
         {m.usage_count > 0 ? (
           <p className="mt-1 text-[13px] text-[color:var(--color-text-muted)]">
-            Used in {m.usage_count} {m.usage_count === 1 ? "plan" : "plans"}. Edits apply going
-            forward; existing prescriptions keep what they were set to.
+            Used in {m.usage_count} {m.usage_count === 1 ? "plan" : "plans"}. Changes
+            apply from now on. Plans that already use this movement keep what they were
+            set to.
           </p>
         ) : null}
       </div>

@@ -13,13 +13,12 @@ export default async function HomeworkPage() {
       <div>
         <p className="eyebrow text-bark">Homework</p>
         <h1 className="mt-1 font-[family-name:var(--font-display)] text-[26px] leading-tight text-forest-deep">
-          The small things between sessions.
+          What to do between sessions.
         </h1>
       </div>
       {items.length === 0 ? (
         <EmptyState title="No homework right now.">
-          Enjoy the rest day. When your coach sends something home, it shows up
-          here, ready to check off.
+          When your coach gives you homework, it will show up here for you to check off.
         </EmptyState>
       ) : (
         <HomeworkList items={items} />

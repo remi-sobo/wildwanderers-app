@@ -4,7 +4,7 @@ import { getDraftsAcrossClients, type InboxDraft } from "@/lib/data/plans";
 import { activateDraft, discardDraft, markSelfWorkoutReviewed } from "@/lib/coach/actions";
 import { EmptyState } from "@/components/ui/EmptyState";
 
-export const metadata = { title: "Drafts — Wild Wanderers" };
+export const metadata = { title: "Drafts | Wild Wanderers" };
 
 function formatDay(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
@@ -31,7 +31,7 @@ function DraftRow({ d }: { d: InboxDraft }) {
         </p>
         <p className="truncate text-[12px] text-[color:var(--color-text-muted)]">
           {fromClient
-            ? "Their own workout, sent for your eyes"
+            ? "Their own workout, sent for you to review"
             : d.ai_generated && d.origin_prompt
               ? `Scout, from: ${d.origin_prompt}`
               : `Started ${formatDay(d.created_at)}`}
@@ -111,13 +111,13 @@ export default async function DraftsInboxPage() {
           Drafts
         </h1>
         <p className="mt-1 text-[13.5px] text-[color:var(--color-text-muted)]">
-          Everything resting, across every client. What they sent you comes first.
+          All your drafts, for every client. What clients sent you comes first.
         </p>
       </div>
 
       {drafts.length === 0 ? (
         <EmptyState icon={Inbox} title="Nothing waiting.">
-          Drafts you save and workouts clients send for a look gather here.
+          Drafts you save and workouts clients send you will show up here.
         </EmptyState>
       ) : (
         <>

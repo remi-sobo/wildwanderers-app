@@ -223,7 +223,7 @@ export function PostComposer({
           ) : null}
           {!coachConfigured ? (
             <p className="mt-2 text-[12px] text-[color:var(--color-text-faint)]">
-              Scout can draft a blurb here once its key is set in the deployment.
+              Scout is not set up yet. Once it is, it can draft a blurb here.
             </p>
           ) : null}
         </div>

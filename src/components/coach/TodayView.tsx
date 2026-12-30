@@ -289,7 +289,7 @@ export function TodayView({
             Open schedule
           </Link>
         </div>
-        <p className="px-1 text-[12px] text-[color:var(--color-text-muted)]">Solid is fixed · dashed is work time</p>
+        <p className="px-1 text-[12px] text-[color:var(--color-text-muted)]">Solid is fixed. Dashed is work time.</p>
         {agenda.length > 0 ? (
           <ul className="flex flex-col gap-2">
             {agenda.map((item) => (

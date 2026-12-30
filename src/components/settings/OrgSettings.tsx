@@ -71,7 +71,7 @@ export function OrgSettings({ org, coaches }: { org: Org; coaches: OrgCoach[] })
 
   return (
     <div className="flex flex-col gap-5">
-      <Card icon={Palette} title="Brand" hint="The white-label fields, ready for the day a second coach comes aboard.">
+      <Card icon={Palette} title="Brand" hint="The name, logo, and colors for your organization.">
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="flex flex-col gap-1 sm:col-span-2">
             <span className="text-[12px] font-medium text-bark">Organization name</span>
@@ -111,7 +111,7 @@ export function OrgSettings({ org, coaches }: { org: Org; coaches: OrgCoach[] })
         </div>
       </Card>
 
-      <Card icon={Users} title="Coaches" hint="Invite a second coach, the first step on the road to resale.">
+      <Card icon={Users} title="Coaches" hint="Give another coach a login.">
         <ul className="mb-4 flex flex-col divide-y divide-[color:var(--border-hair)]">
           {coaches.map((c) => (
             <li key={c.id} className="flex items-center justify-between py-2.5 text-[14px]">

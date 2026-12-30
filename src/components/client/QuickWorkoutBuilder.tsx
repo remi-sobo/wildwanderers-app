@@ -235,7 +235,7 @@ export function QuickWorkoutBuilder({
         </div>
         {FOCUSES.some((f) => !focusOpen(library, f)) ? (
           <p className="mt-2 text-[12px] text-[color:var(--color-text-faint)]">
-            {coach ? "A greyed choice opens once the library has clips for it." : "A greyed choice opens once your coach adds clips for it."}
+            {coach ? "You can pick a greyed-out choice once the library has clips for it." : "You can pick a greyed-out choice once your coach adds clips for it."}
           </p>
         ) : null}
         <label className="mt-4 flex min-h-[44px] items-center gap-3 text-[14px] text-ink">
@@ -283,8 +283,8 @@ export function QuickWorkoutBuilder({
           <>
             {built.widened ? (
               <p className="mt-3 rounded-xl bg-inset px-4 py-3 text-[13px] leading-snug text-ink">
-                The library is short on {FOCUS_LABEL[focus].toLowerCase()} moves for this length, so this one
-                is rounded out with other moves from the library.
+                The library is short on {FOCUS_LABEL[focus].toLowerCase()} moves for
+                this length, so we added other moves from the library.
               </p>
             ) : null}
             <ol className="mt-4 flex flex-col gap-4">

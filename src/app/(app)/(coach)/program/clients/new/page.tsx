@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { AddClientForm } from "@/components/coach/AddClientForm";
 
-export const metadata = { title: "Add client — Wild Wanderers" };
+export const metadata = { title: "Add client | Wild Wanderers" };
 
 export default function NewClientPage() {
   return (

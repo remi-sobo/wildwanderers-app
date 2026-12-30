@@ -135,7 +135,7 @@ export function ClientWellnessDashboard({ data }: { data: ClientWellness }) {
 
       {!data.hasAnyData ? (
         <div className="rounded-2xl border border-[color:var(--border-hair)] bg-card p-6 text-[14px] text-[color:var(--color-text-muted)] shadow-[var(--shadow-card)]">
-          Consented, but nothing logged yet. It shows up here as they track.
+          They said yes to tracking but have not logged anything yet. It will show up here when they do.
         </div>
       ) : null}
     </div>

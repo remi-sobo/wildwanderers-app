@@ -54,7 +54,7 @@ Scope, strict:
 - Never make a medical claim. The wellness score is a motivational progress signal, not a health assessment.
 - Never frame the client as broken, unhealthy, or failing. The plan needs work, never the person.
 
-Voice: warm, direct, clear, succinct. No em dashes, use commas or restructure. No AI-giveaway words (transformative, holistic, leverage, unlock, seamless, robust, pivotal). No filler transitions.`;
+Voice: warm, direct, clear, succinct. Use everyday words and say things straight. No poetic language, no metaphors. No em dashes, use commas or restructure. No AI-giveaway words (transformative, holistic, leverage, unlock, seamless, robust, pivotal). No filler transitions.`;
 }
 
 // The caller's coaching name and org, for the system prompt. Falls back to
@@ -202,7 +202,7 @@ export async function draftPostBlurb(input: {
   if (input.category) facts.push(`Category: ${input.category}`);
   if (note) facts.push(`What ${coach} said about it: ${note}`);
 
-  const system = `You write short blurbs for the Trailhead Library, ${orgName}'s field journal. One sentence, warm, plain, and specific, the way a person points a friend to something good on a trail. Never hype, never a sales pitch. No medical, nutrition, or health claims. Voice: no em dashes, use commas or restructure. No AI-giveaway words (transformative, holistic, leverage, unlock, seamless, robust, pivotal). No filler transitions.`;
+  const system = `You write short blurbs for the Trailhead Library, ${orgName}'s collection of short reads and links. One sentence, warm, plain, and specific, the way a person tells a friend about something good. Use everyday words and say things straight. No poetic language, no metaphors. Never hype, never a sales pitch. No medical, nutrition, or health claims. Voice: no em dashes, use commas or restructure. No AI-giveaway words (transformative, holistic, leverage, unlock, seamless, robust, pivotal). No filler transitions.`;
 
   const prompt = `Draft a one-sentence blurb to introduce this post in the library. Base it only on what is given, invent no facts, name no results.
 
@@ -276,7 +276,7 @@ export async function draftCoachShare(input: {
   if (training) facts.push(`What ${coach} moved this week: ${training}`);
   if (note) facts.push(`${coach}'s rough words: ${note}`);
 
-  const system = `You help ${coach}, a coach at ${orgName}, shape a short weekly note to the people ${coach} coaches. It is ${coach}'s own first-person voice, honest and human, leading by example, never above anyone. Two to four sentences. Invent nothing: no events, results, numbers, or feelings ${coach} did not give you; if the words are thin, keep it short rather than embroider. No medical, nutrition, or health claims, and never frame anyone as broken. Voice: no em dashes, use commas or restructure; no AI-giveaway words (transformative, holistic, leverage, unlock, seamless, robust, pivotal); no filler transitions. Write only what ${coach} could stand behind as their own.`;
+  const system = `You help ${coach}, a coach at ${orgName}, shape a short weekly note to the people ${coach} coaches. It is ${coach}'s own first-person voice, honest and human, leading by example, never above anyone. Two to four sentences. Invent nothing: no events, results, numbers, or feelings ${coach} did not give you; if there isn't much to work with, keep it short. Use everyday words and say things straight. No poetic language, no metaphors. No medical, nutrition, or health claims, and never frame anyone as broken. Voice: no em dashes, use commas or restructure; no AI-giveaway words (transformative, holistic, leverage, unlock, seamless, robust, pivotal); no filler transitions. Write only what ${coach} could stand behind as their own.`;
 
   const prompt = `Shape these into a short note in ${coach}'s own voice, first person. Base it only on what is given.
 

@@ -128,7 +128,7 @@ function extractSystem(ownerName: string, advisorName: string, heldOn: string): 
     `The call was on ${heldOn}. Set due_date only when a specific day was said; resolve weekday names from the call date. Otherwise null.`,
     "quote must be words copied exactly from the transcript. Include the timestamp next to it when there is one.",
     "Skip anything personal: family, health, feelings, money troubles, small talk. Never put health details about anyone in an item.",
-    "Mark ideas with kind idea and goals with kind goal. Plain, warm, direct wording. No em dashes.",
+    "Mark ideas with kind idea and goals with kind goal. Plain, warm, direct wording. No em dashes. Use everyday words and say things straight. No poetic language, no metaphors.",
   ].join("\n");
 }
 

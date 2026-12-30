@@ -9,8 +9,8 @@ export function LibraryNudgeStrip({ cadence }: { cadence: Cadence }) {
   if (cadence.postedThisWeek) return null;
 
   const line = !cadence.everPublished
-    ? "Open the Trailhead Library with your first trail note."
-    : `It has been ${cadence.daysSince ?? 0} days since your last trail note.`;
+    ? "Write your first post for the Trailhead Library."
+    : `It has been ${cadence.daysSince ?? 0} days since your last post.`;
 
   return (
     <Link

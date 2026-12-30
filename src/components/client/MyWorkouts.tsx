@@ -84,8 +84,8 @@ export function MyWorkouts({
 
       {workouts.length === 0 ? (
         <p className="text-[13.5px] text-[color:var(--color-text-muted)]">
-          Build your own workout from the movement library and it lives here,
-          beside your plan.
+          Build your own workout from the movement library and it will show up here,
+          next to your plan.
         </p>
       ) : (
         workouts.map((w) => {

@@ -7,7 +7,7 @@ import {
   type BuilderStart,
 } from "@/components/client/SelfWorkoutBuilder";
 
-export const metadata = { title: "Build a workout — Wild Wanderers" };
+export const metadata = { title: "Build a workout | Wild Wanderers" };
 
 // The client's own builder. RLS hands a client only the active movements and
 // the templates Gabe chose to share; everything saved here stays in their own
@@ -65,8 +65,8 @@ export default async function BuildWorkoutPage({
           Build your own workout
         </h1>
         <p className="mt-1 text-[13.5px] text-[color:var(--color-text-muted)]">
-          Pick movements from the library and make it yours. It sits beside your
-          coach&apos;s plan, and you can send it to your coach for a look any time.
+          Pick movements from the library. This is separate from your coach&apos;s plan,
+          and you can send it to your coach to look at any time.
         </p>
       </div>
 
@@ -95,7 +95,7 @@ export default async function BuildWorkoutPage({
 
       {trimmed ? (
         <p className="text-[12.5px] text-[color:var(--color-text-muted)]">
-          This template runs deeper than a week, so here is its first seven days.
+          This template is longer than a week. Here are the first seven days.
         </p>
       ) : null}
 

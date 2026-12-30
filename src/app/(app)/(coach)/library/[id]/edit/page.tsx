@@ -35,8 +35,8 @@ export default async function EditPostPage({ params }: { params: Promise<{ id: s
           Edit post
         </h2>
         <p className="mt-1 text-[13.5px] text-[color:var(--color-text-muted)]">
-          Change anything and save. Moving a published post to draft pulls it from the app
-          and the site.
+          Change anything and save. Moving a published post to draft takes it off the
+          app and the site.
         </p>
       </div>
       <div className="max-w-2xl">

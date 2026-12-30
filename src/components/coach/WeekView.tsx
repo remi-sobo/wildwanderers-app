@@ -258,7 +258,7 @@ export function WeekView({ tasks, weeks }: { tasks: TaskListItem[]; weeks: WeekP
                       onClick={() => rememberLetGo(t.id)}
                       className="min-h-[44px] px-2 text-[12.5px] font-semibold text-[color:var(--color-text-muted)] md:min-h-0"
                     >
-                      Let it go
+                      Take it off
                     </button>
                   </span>
                   {errors[`c:${t.id}`] ? (
@@ -270,7 +270,7 @@ export function WeekView({ tasks, weeks }: { tasks: TaskListItem[]; weeks: WeekP
               ))}
             </ul>
             <p className="mt-1 text-[12px] text-[color:var(--color-text-muted)]">
-              Letting it go only takes it off this list. The task stays in Tasks.
+              This only takes it off this list. The task stays in Tasks.
             </p>
           </section>
         ) : null}

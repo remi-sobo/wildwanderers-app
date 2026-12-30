@@ -22,7 +22,7 @@ function TestRow({ test }: { test: CatalogTest }) {
   const [pending, start] = useTransition();
 
   const bandSummary = test.usesCoachJudgment
-    ? "Banded by your read on the day"
+    ? "You choose the band on the day"
     : test.bandImproving === null || test.bandHealthy === null
       ? "No band set"
       : `${test.higherIsBetter ? "≥" : "≤"} ${test.bandImproving} improving · ${
@@ -84,7 +84,7 @@ function TestRow({ test }: { test: CatalogTest }) {
               onChange={(e) => setJudgment(e.target.value === "judgment")}
             >
               <option value="thresholds">Simple targets I set</option>
-              <option value="judgment">My read on the day</option>
+              <option value="judgment">I choose on the day</option>
             </select>
           </label>
           {!judgment ? (
@@ -242,8 +242,8 @@ function AddTest() {
           value={judgment ? "judgment" : "thresholds"}
           onChange={(e) => setJudgment(e.target.value === "judgment")}
         >
-          <option value="thresholds">Banded by simple targets</option>
-          <option value="judgment">Banded by my read on the day</option>
+          <option value="thresholds">Use simple targets for the bands</option>
+          <option value="judgment">I choose the band on the day</option>
         </select>
         {!judgment ? (
           <>

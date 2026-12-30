@@ -8,7 +8,7 @@ import { getPlanTemplates } from "@/lib/data/templates";
 import { PlanBuilder, type BuilderInitial } from "@/components/coach/PlanBuilder";
 import { TemplateStartPicker } from "@/components/coach/TemplateStartPicker";
 
-export const metadata = { title: "Build a plan — Wild Wanderers" };
+export const metadata = { title: "Build a plan | Wild Wanderers" };
 
 export default async function NewPlanPage({
   params,

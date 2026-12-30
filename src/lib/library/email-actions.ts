@@ -65,7 +65,7 @@ export async function sendWeeklyNote(postId: string): Promise<SendNoteResult> {
 
   if (!post || post.org_id !== orgId) return { ok: false, sent: 0, error: "That post was not found." };
   if (post.status !== "published") {
-    return { ok: false, sent: 0, error: "Publish the post first, then send it as the weekly note." };
+    return { ok: false, sent: 0, error: "Publish the post first, then send it as the weekly email." };
   }
 
   const org = await getMyOrg();

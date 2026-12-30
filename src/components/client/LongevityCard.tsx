@@ -81,7 +81,7 @@ export function LongevityCard({ longevity }: { longevity: Longevity }) {
           <p className="text-[12.5px] text-[color:var(--color-text-muted)]">
             {longevity.testedCount > 0
               ? `${longevity.testedCount} of ${longevity.totalCount} tests tried`
-              : "Your capacity over time"}
+              : "Your test results over time"}
           </p>
         </div>
         <button
@@ -149,8 +149,8 @@ export function LongevityCard({ longevity }: { longevity: Longevity }) {
             <p className="mt-2 text-[13px] text-forest">Saved. Nice work.</p>
           ) : null}
           <p className="mt-3 text-[11.5px] leading-[1.5] text-[color:var(--color-text-muted)]">
-            A fitness self-assessment, not a medical measurement. A band is a
-            starting point for a conversation with your coach, never a grade.
+            A fitness self-assessment, not a medical measurement. A band is something to
+            talk about with your coach. It is not a grade.
           </p>
         </div>
       ) : null}
@@ -181,8 +181,7 @@ export function LongevityCard({ longevity }: { longevity: Longevity }) {
         </div>
       ) : (
         <div className="px-5 py-6 text-[13.5px] leading-[1.55] text-[color:var(--color-text-muted)]">
-          No results yet. Record a test and watch your capacity build over time,
-          alongside your daily wellness score.
+          No results yet. Record a test to see how your results change over time.
         </div>
       )}
 

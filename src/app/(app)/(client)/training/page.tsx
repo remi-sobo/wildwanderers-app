@@ -38,9 +38,9 @@ export default async function TrainingPage() {
   return (
     <div className="flex flex-col gap-8">
       {!plan || plan.workouts.length === 0 ? (
-        <EmptyState title="Your workouts land here.">
-          When your coach sets up your plan, each workout shows up with everything
-          you need for the day. Check back soon.
+        <EmptyState title="No workouts yet.">
+          When your coach sets up your plan, each workout will show up here with
+          everything you need for the day. Check back soon.
         </EmptyState>
       ) : (
         <div className="flex flex-col gap-5">
