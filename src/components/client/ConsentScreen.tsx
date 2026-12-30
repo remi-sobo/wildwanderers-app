@@ -40,8 +40,8 @@ export function ConsentScreen({
             Before you start logging.
           </h1>
           <p className="mt-2 max-w-md text-[14.5px] leading-[1.55] text-bone/70">
-            Tracking gives you and {coach} a real picture to coach from. Here is
-            what it covers, in plain terms.
+            Tracking gives you and {coach} a way to see how you&apos;re doing. Here is
+            what it covers.
           </p>
         </div>
       </section>

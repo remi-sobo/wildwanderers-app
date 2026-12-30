@@ -57,7 +57,7 @@ export default async function EmailListPage() {
       </div>
 
       {messages.length === 0 ? (
-        <EmptyState icon={Mail} title="Write to your people.">
+        <EmptyState icon={Mail} title="No emails yet.">
           Start a message to the pop-up list or your clients. You can send yourself a test first, then send it now or
           pick a time.
         </EmptyState>

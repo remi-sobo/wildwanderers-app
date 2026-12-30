@@ -28,13 +28,13 @@ export default async function QuickWorkoutPage() {
           Build a quick workout
         </h1>
         <p className="mt-1 text-[14px] leading-[1.55] text-[color:var(--color-text-muted)]">
-          Three choices and you are moving. Every move comes from your coach&apos;s own library.
+          Make three choices and start. Every move comes from your coach&apos;s library.
         </p>
       </div>
 
       {library.length < MOVES_PER_ROUND ? (
-        <EmptyState title="The library is still being filled.">
-          Quick workouts open up once your coach has added movement clips. Check back soon.
+        <EmptyState title="Quick workouts aren&apos;t ready yet.">
+          You can build one once your coach adds movement clips. Check back soon.
         </EmptyState>
       ) : (
         <QuickWorkoutBuilder library={library} posters={posters} />

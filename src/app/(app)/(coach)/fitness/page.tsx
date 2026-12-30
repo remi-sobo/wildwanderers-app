@@ -34,9 +34,9 @@ export default async function FitnessPage({
   if (clients.length === 0) {
     return (
       <div className="flex flex-col items-center gap-5">
-        <EmptyState title="Wellness lives here.">
-          Add a client and, once they start logging, their measurements, habits, and
-          wellness score show up on this surface. It is a progress signal, never a
+        <EmptyState title="No clients yet.">
+          Add a client. Once they start logging, their measurements, habits, and
+          wellness score will show up here. The score shows progress. It is not a
           medical assessment.
         </EmptyState>
         <Link
@@ -60,7 +60,7 @@ export default async function FitnessPage({
         <div>
           <p className="eyebrow text-bark">Fitness</p>
           <h1 className="mt-1 font-[family-name:var(--font-display)] text-[26px] leading-tight text-forest-deep">
-            Coach off real data.
+            See how your clients are doing.
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">

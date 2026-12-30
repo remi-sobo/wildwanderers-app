@@ -33,7 +33,7 @@ export default async function LibraryPage() {
       <WeekCadenceCard cadence={cadence} />
 
       {posts.length === 0 ? (
-        <EmptyState title="Your library starts with one note">
+        <EmptyState title="No posts yet">
           Paste a link or write a couple of sentences, pick a category, and publish. It
           shows up here, in the app, and on the site. Use New post above to begin.
         </EmptyState>
@@ -83,8 +83,8 @@ export default async function LibraryPage() {
 
       {!coachConfigured() ? (
         <p className="px-1 text-[12.5px] text-[color:var(--color-text-faint)]">
-          Scout can draft a blurb in the composer once its key is set in the deployment.
-          Everything else works now.
+          Scout is not set up yet. Once it is, it can draft a blurb for you. Everything
+          else works now.
         </p>
       ) : null}
     </div>

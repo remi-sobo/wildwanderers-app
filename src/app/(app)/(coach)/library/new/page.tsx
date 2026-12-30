@@ -17,8 +17,7 @@ export default async function NewPostPage() {
           New post
         </h2>
         <p className="mt-1 text-[13.5px] text-[color:var(--color-text-muted)]">
-          A trail note for the library. Defaults to public, so member only is always your
-          choice.
+          Write a post for the library. It is public unless you choose members only.
         </p>
       </div>
       <PostComposer mode="create" coachConfigured={coachConfigured()} />

@@ -71,7 +71,7 @@ export function ClientLongevityPanel({
             Longevity
           </h2>
           <p className="text-[12.5px] text-[color:var(--color-text-muted)]">
-            Capacity over time. A starting point for a conversation, not a medical read.
+            Test results over time. Something to talk about with your client, not a medical result.
           </p>
         </div>
         <Link
@@ -159,7 +159,7 @@ export function ClientLongevityPanel({
           </div>
           {isJudgment ? (
             <div className="mt-2.5">
-              <p className="text-[12px] text-bark">Your read on the day</p>
+              <p className="text-[12px] text-bark">Choose a band</p>
               <div className="mt-1.5 flex flex-wrap items-center gap-2">
                 {BANDS.map((b) => (
                   <button

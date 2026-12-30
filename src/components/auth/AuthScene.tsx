@@ -41,21 +41,20 @@ export function AuthScene() {
           className="font-[family-name:var(--font-display)] text-[44px] font-light leading-[1.05] tracking-[-0.015em] text-bone"
           style={{ textShadow: "0 2px 34px rgba(8,14,9,.62)" }}
         >
-          Good to have you
+          Your training,
           <br />
           <em
             className="italic text-cream"
             style={{ textShadow: "0 2px 30px rgba(8,14,9,.5)" }}
           >
-            back on the trail.
+            all in one place.
           </em>
         </h2>
         <p
           className="mt-4 max-w-[400px] text-sm leading-[1.55] text-bone/95"
           style={{ textShadow: "0 1px 18px rgba(8,14,9,.55)" }}
         >
-          Your plan, your progress, and your next session with Gabe, all in one
-          place.
+          See your plan, your progress, and your next session with Gabe.
         </p>
       </div>
     </section>

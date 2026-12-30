@@ -41,18 +41,18 @@ export function SendWeeklyButton({
     <div className="rounded-2xl border border-[color:var(--border-hair)] bg-card p-6 shadow-[var(--shadow-card)]">
       <div className="flex items-center gap-2">
         <Mail size={16} className="text-forest" aria-hidden="true" />
-        <p className="eyebrow text-bark">Weekly note</p>
+        <p className="eyebrow text-bark">Weekly email</p>
       </div>
 
       {status !== "published" ? (
         <p className="mt-3 text-[13.5px] leading-[1.55] text-[color:var(--color-text-muted)]">
-          Publish this post first, then you can send it to members and subscribers as the
-          weekly trail note.
+          Publish this post first, then you can send it to members and subscribers as
+          the weekly email.
         </p>
       ) : (
         <>
           <p className="mt-3 text-[13.5px] leading-[1.55] text-[color:var(--color-text-muted)]">
-            Send this post to members and everyone on the trail-note list. It goes out from
+            Send this post to members and everyone on the email list. It goes out from
             the app, with the Trailhead Library name in the subject.
             {lastSent ? ` Last sent ${lastSent}.` : ""}
           </p>
@@ -92,7 +92,7 @@ export function SendWeeklyButton({
               className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-forest/30 px-4 py-2 text-[13.5px] font-semibold text-forest transition-colors hover:bg-forest/5 max-md:min-h-[44px]"
             >
               <Send size={14} aria-hidden="true" />
-              {lastSent ? "Send again" : "Send as the weekly note"}
+              {lastSent ? "Send again" : "Send as the weekly email"}
             </button>
           )}
 

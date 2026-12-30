@@ -489,9 +489,9 @@ function ExperiencesTab({ detail }: { detail: Detail }) {
             className={`${field} mt-3 w-full sm:w-auto`}
             value={band}
             onChange={(e) => setBand(e.target.value as Band | "")}
-            aria-label="Your quiet read"
+            aria-label="Your rating"
           >
-            <option value="">Your quiet read (optional)</option>
+            <option value="">Your rating (optional)</option>
             {(["healthy", "improving", "needs_attention"] as Band[]).map((b) => (
               <option key={b} value={b}>{BAND_LABEL[b]}</option>
             ))}
@@ -509,8 +509,9 @@ function ExperiencesTab({ detail }: { detail: Detail }) {
           {err ? <span className="text-[13px] text-[color:var(--color-state-error)]">{err}</span> : null}
         </div>
         <p className="mt-3 text-[11.5px] leading-[1.5] text-[color:var(--color-text-muted)]">
-          Recorded quietly. He earns the experience and sees his own growth, never
-          a test he can fail. The band is your read, not his.
+          He gets credit for the experience and sees his own progress. It is not a test
+          he can fail. The rating is your
+          opinion, and only coaches see it here.
         </p>
       </div>
 

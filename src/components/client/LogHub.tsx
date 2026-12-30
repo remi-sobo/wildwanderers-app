@@ -349,7 +349,7 @@ export function LogHub({
 }) {
   return (
     <div className="flex flex-col gap-5">
-      <Card icon={MessageSquareHeart} title="Check in with your coach" hint="A quick reflection, whenever.">
+      <Card icon={MessageSquareHeart} title="Check in with your coach" hint="Tell your coach how it is going.">
         <CheckInCard recent={recentCheckIns} voiceEnabled={voiceEnabled} />
       </Card>
       <Card icon={Check} title="Today's habits" hint="Tap to check one off.">

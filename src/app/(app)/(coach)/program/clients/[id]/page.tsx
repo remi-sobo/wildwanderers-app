@@ -131,8 +131,8 @@ export default async function ClientDetailPage({
             </p>
             <p className="text-[13px] text-[color:var(--color-text-muted)]">
               {wellness.score?.score != null
-                ? "A progress signal, not a medical assessment. Open the full view."
-                : "Consented, building as they log. Open the full view."}
+                ? "This shows progress. It is not a medical assessment. Open the full view."
+                : "They said yes to tracking. The score will show up as they log. Open the full view."}
             </p>
           </div>
           {wellness.score?.score != null ? (
@@ -277,8 +277,7 @@ export default async function ClientDetailPage({
         </section>
       ) : (
         <EmptyState title="No plan yet.">
-          Build {client.first_name}&apos;s first training plan and it shows up here,
-          ready for them to train.
+          Build {client.first_name}&apos;s first training plan and it will show up here.
         </EmptyState>
       )}
     </div>

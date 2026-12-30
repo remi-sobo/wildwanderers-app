@@ -18,8 +18,8 @@ export default async function AlongsidePage() {
             Share your own week.
           </h1>
           <p className="mt-1 max-w-2xl text-[14px] leading-[1.55] text-[color:var(--color-text-muted)]">
-            They show you their workouts. This is where they see yours, and how the
-            week is going. Lead by showing. Your voice, always.
+            Your clients show you their workouts. Here, you show your clients and
+            families yours, and tell them how your week is going.
           </p>
         </div>
         <Link

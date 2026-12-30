@@ -28,6 +28,12 @@ export const BUILD = process.env.APP_BUILD ?? "";
 
 export const NOTES: Note[] = [
   {
+    id: "2026-12-30-plain-words",
+    date: "2026-12-30",
+    title: "Plainer words across the app",
+    body: "We rewrote labels, empty screens and help text so they are easier to understand. Your buttons and pages are in the same places. Anything you wrote yourself is the same.",
+  },
+  {
     id: "2026-12-28-phone-edges",
     date: "2026-12-28",
     title: "A better fit on your phone",

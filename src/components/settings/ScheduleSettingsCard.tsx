@@ -94,7 +94,7 @@ export function ScheduleSettingsCard({ settings }: { settings: ScheduleSettings 
         </Row>
         <Row
           label="Travel buffer"
-          helper="Suggested after each session, you confirm before it lands"
+          helper="Suggested after each session. You confirm before it is added."
         >
           <select
             className={selectCls}

@@ -103,9 +103,9 @@ export default async function ClientHomePage() {
           </span>
         </Link>
       ) : (
-        <EmptyState title="Your day starts here.">
-          Once your coach sets up your plan, today&apos;s workout and your next
-          session show up on this screen. Nothing to do yet, and that is fine.
+        <EmptyState title="No workouts yet.">
+          When your coach sets up your plan, today&apos;s workout and your next session
+          will show up here. You don&apos;t need to do anything yet.
         </EmptyState>
       )}
     </div>

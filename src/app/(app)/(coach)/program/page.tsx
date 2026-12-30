@@ -79,9 +79,8 @@ export default async function ProgramPage() {
       </div>
 
       {clients.length === 0 ? (
-        <EmptyState title="Your clients gather here.">
-          Add your first client and their training plans, workouts, and progress
-          show up in Program.
+        <EmptyState title="Add your first client.">
+          Their training plans, workouts, and progress will show up here.
         </EmptyState>
       ) : (
         <ul className="flex flex-col gap-2.5">

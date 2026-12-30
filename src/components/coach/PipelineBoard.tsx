@@ -209,7 +209,7 @@ function LeadCard({
           ) : null}
           {lead.last_activity_at ? (
             <span>
-              Last touch{" "}
+              Last contact{" "}
               {new Date(lead.last_activity_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
             </span>
           ) : null}
@@ -267,8 +267,7 @@ export function PipelineBoard({
       {leads.length === 0 ? (
         <div className="rounded-2xl border border-[color:var(--border-hair)] bg-card p-6 text-[14px] leading-[1.55] text-[color:var(--color-text-muted)] shadow-[var(--shadow-card)]">
           Add your first lead and it moves through the pipeline here, from new to
-          won. Free consult requests from the website land above for you to
-          accept.
+          won. Free consult requests from the website show up above for you to accept.
         </div>
       ) : (
         activeStages.map((stage) => {

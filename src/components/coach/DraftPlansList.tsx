@@ -44,7 +44,7 @@ export function DraftPlansList({
                 </p>
                 <p className="truncate text-[12px] text-[color:var(--color-text-muted)]">
                   {fromClient
-                    ? "Their own workout, sent for your eyes"
+                    ? "Their own workout, sent for you to review"
                     : d.ai_generated && d.origin_prompt
                       ? `Scout, from: ${d.origin_prompt}`
                       : `Started ${formatDay(d.created_at)}`}

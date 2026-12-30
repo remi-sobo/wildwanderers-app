@@ -17,8 +17,7 @@ export default async function FromYourCoachPage() {
           From your coach.
         </h1>
         <p className="mt-1 max-w-2xl text-[14px] leading-[1.55] text-[color:var(--color-text-muted)]">
-          You show up and share your work. Here is the coach&apos;s, and how the week
-          is going. We are in it together.
+          Your coach shares their own workouts here, and how their week is going.
         </p>
       </div>
 

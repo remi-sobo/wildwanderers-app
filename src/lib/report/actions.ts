@@ -110,7 +110,7 @@ export async function interviewIssue(input: {
   }
 
   const reply = parseInterviewReply(text);
-  if (!reply) return { action: null, error: "The guide got tangled up. Try again." };
+  if (!reply) return { action: null, error: "That did not work. Try again." };
 
   if (reply.action === "ask") return { action: "ask", message: reply.message, error: null };
   return { action: "ready", title: reply.title, prompt: reply.prompt, error: null };

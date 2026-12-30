@@ -137,7 +137,7 @@ export function MyThree({
             </ul>
           ) : (
             <p className="py-3 text-[13.5px] text-[color:var(--color-text-muted)]">
-              Nothing picked for today. Pull one from the week.
+              Nothing picked for today. Pick one from the week.
             </p>
           )}
 

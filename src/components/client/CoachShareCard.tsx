@@ -97,11 +97,11 @@ export function CoachShareCard({ share, coachName }: { share: FeedShare; coachNa
           }`}
         >
           <Heart size={14} fill={acked ? "currentColor" : "none"} aria-hidden="true" />
-          {acked ? "Walking with you" : "I'm with you"}
+          I&apos;m with you
         </button>
         {count > 0 ? (
           <span className="text-[12.5px] text-[color:var(--color-text-muted)]">
-            {count} walking with {coachName ?? "your coach"}
+            {count} {count === 1 ? "person is" : "people are"} with {coachName ?? "your coach"}
           </span>
         ) : null}
       </div>

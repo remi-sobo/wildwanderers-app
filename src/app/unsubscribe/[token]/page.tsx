@@ -5,7 +5,7 @@ import { readUnsubscribeToken } from "@/lib/messaging/unsubscribe-token";
 import { confirmUnsubscribe } from "@/lib/messaging/unsubscribe-action";
 
 export const metadata: Metadata = {
-  title: "Unsubscribe · Wild Wanderers",
+  title: "Unsubscribe | Wild Wanderers",
   robots: { index: false, follow: false },
 };
 

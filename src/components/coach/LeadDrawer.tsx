@@ -552,7 +552,7 @@ export function LeadDrawer({
               <textarea
                 rows={2}
                 className="w-full rounded-lg border border-[color:var(--border-strong)] bg-card p-3 text-[16px] md:text-[14px] text-ink outline-none focus:border-amber"
-                placeholder="What happened on this touch?"
+                placeholder="What happened?"
                 value={touchText}
                 onChange={(e) => setTouchText(e.target.value)}
                 onKeyDown={(e) => {
@@ -571,7 +571,7 @@ export function LeadDrawer({
 
             {activities.length === 0 ? (
               <p className="mt-3 text-[13px] text-[color:var(--color-text-muted)]">
-                No touches logged yet. Stage moves land here on their own.
+                Nothing logged yet. Stage changes show up here on their own.
               </p>
             ) : (
               <ul className="mt-4 flex flex-col gap-3">

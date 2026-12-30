@@ -12,7 +12,7 @@ export default async function ProgressPage() {
 
   if (!hasConsent) {
     return (
-      <EmptyState title="Watch your progress build.">
+      <EmptyState title="No progress to show yet.">
         Open your tracker and log a few things, and your graphs and wellness
         score show up here.{" "}
         <Link href="/log" className="ww-link font-medium text-forest">
@@ -28,7 +28,7 @@ export default async function ProgressPage() {
       <div>
         <p className="eyebrow text-bark">Your progress</p>
         <h1 className="mt-1 font-[family-name:var(--font-display)] text-[26px] leading-tight text-forest-deep">
-          A picture of your progress.
+          How you&apos;re doing.
         </h1>
       </div>
 
@@ -88,8 +88,8 @@ export default async function ProgressPage() {
 
       {!hasAnyData ? (
         <EmptyState title="Nothing logged yet.">
-          Log a weight, check off a habit, or add some movement, and your graphs
-          fill in here.{" "}
+          Log a weight, check off a habit, or add some movement, and your graphs will
+          show up here.{" "}
           <Link href="/log" className="ww-link font-medium text-forest">
             Open your log
           </Link>

@@ -60,7 +60,7 @@ export function ShareManager({
       {cadence.weekStreak > 0 ? (
         <p className="rounded-xl bg-forest/5 px-4 py-3 text-[13.5px] text-forest-deep">
           You have shared {cadence.weekStreak}{" "}
-          {cadence.weekStreak === 1 ? "week" : "weeks"} running. Leading by showing.
+          {cadence.weekStreak === 1 ? "week" : "weeks"} in a row.
         </p>
       ) : null}
 
@@ -75,7 +75,7 @@ export function ShareManager({
 
       {shares.length === 0 ? (
         <p className="rounded-xl bg-inset/60 px-4 py-6 text-center text-[13.5px] text-[color:var(--color-text-muted)]">
-          No notes yet. Share how your week is going, and your people will see it.
+          No notes yet. Share how your week is going with your clients and families.
         </p>
       ) : (
         <ul className="flex flex-col gap-2.5">

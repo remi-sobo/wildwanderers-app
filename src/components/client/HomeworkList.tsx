@@ -179,7 +179,7 @@ export function HomeworkList({ items }: { items: Homework[] }) {
         <ul className="flex flex-col gap-2.5">{open.map(row)}</ul>
       ) : done.length > 0 ? (
         <p className="text-[14px] leading-[1.55] text-[color:var(--color-text-muted)]">
-          All caught up. New homework from your coach lands here.
+          All caught up. New homework from your coach will show up here.
         </p>
       ) : null}
 

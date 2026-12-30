@@ -97,7 +97,7 @@ export function ShareComposer({
         return;
       }
       setBody(res.text);
-      setDraftNote("Scout shaped your words. Edit it so it sounds like you before you share.");
+      setDraftNote("Scout rewrote this. Edit it so it sounds like you before you share.");
     });
   }
 
@@ -202,7 +202,7 @@ export function ShareComposer({
                 className="inline-flex items-center gap-1.5 rounded-full border border-forest/25 bg-forest/5 px-3 py-1.5 text-[12.5px] font-semibold text-forest transition-colors hover:bg-forest/10 disabled:opacity-60 max-md:min-h-[44px]"
               >
                 <Sparkles size={13} aria-hidden="true" />
-                {drafting ? "Shaping" : "Shape with Scout"}
+                {drafting ? "Writing" : "Clean up with Scout"}
               </button>
             ) : null}
           </div>
@@ -211,7 +211,7 @@ export function ShareComposer({
             value={body}
             onChange={(e) => setBody(e.target.value)}
             rows={5}
-            placeholder="How your week went, what you are working on, an honest word. This is yours, in your voice."
+            placeholder="How your week went and what you are working on, in your own words."
             className="w-full rounded-xl border border-[color:var(--border-strong)] bg-card p-3 text-[16px] leading-[1.55] text-ink md:text-[14.5px]"
           />
           {draftNote ? (
@@ -219,14 +219,14 @@ export function ShareComposer({
           ) : null}
           {!coachConfigured ? (
             <p className="mt-2 text-[12px] text-[color:var(--color-text-faint)]">
-              Scout can help shape your words here once its key is set in the deployment.
+              Scout is not set up yet. Once it is, it can help you write this.
             </p>
           ) : null}
         </div>
 
         <div className="mt-4">
           <label htmlFor="training" className={labelClass}>
-            What you moved this week (optional)
+            Your workouts this week (optional)
           </label>
           <input
             id="training"

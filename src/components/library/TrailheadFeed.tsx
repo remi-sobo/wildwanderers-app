@@ -57,7 +57,7 @@ export function TrailheadFeed({
 
       {gridPosts.length === 0 ? (
         <p className="rounded-2xl border border-[color:var(--border-hair)] bg-card px-6 py-10 text-center text-[14px] text-[color:var(--color-text-muted)] shadow-[var(--shadow-card)]">
-          Nothing in this section yet. More trail notes are on the way.
+          Nothing in this section yet.
         </p>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

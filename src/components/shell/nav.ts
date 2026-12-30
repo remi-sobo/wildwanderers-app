@@ -69,16 +69,16 @@ const WORKSPACE: NavSection = {
 
 const PROGRAM: NavItem = { href: "/program", label: "Program", icon: ClipboardList, hint: "Clients and training" };
 const TASKS: NavItem = { href: "/tasks", label: "Tasks", icon: ListChecks, hint: "What needs doing" };
-const SCHEDULE: NavItem = { href: "/schedule", label: "Schedule", icon: CalendarDays, hint: "The week, blocked" };
+const SCHEDULE: NavItem = { href: "/schedule", label: "Schedule", icon: CalendarDays, hint: "Your week" };
 const FITNESS: NavItem = { href: "/fitness", label: "Fitness", icon: Activity, hint: "Wellness and tracking" };
 const BOYS: NavItem = { href: "/boys", label: "Dads & Kids", icon: Backpack, hint: "The boys program", short: "Dads & Kids" };
-const BUSINESS: NavItem = { href: "/business", label: "Business", icon: Briefcase, hint: "The business switch" };
+const BUSINESS: NavItem = { href: "/business", label: "Business", icon: Briefcase, hint: "Leads, money, and goals" };
 const COACH_ALONGSIDE: NavItem = { href: "/alongside", label: "Alongside", icon: Footprints, hint: "Share your own week" };
 const LIBRARY_COMPOSER: NavItem = {
   href: "/library",
   label: "Trailhead Library",
   icon: BookOpen,
-  hint: "Your living library",
+  hint: "Posts and the weekly challenge",
   short: "Library",
 };
 
@@ -144,7 +144,7 @@ const PARENT_SECTIONS: NavSection[] = [
 // An advisor works with the owner on the business: Work, Calls and their
 // account, nothing of the coaching side.
 const ADVISOR_WORK: NavItem = { href: "/advisor", label: "Work", icon: Handshake, hint: "Your work and shared work" };
-const ADVISOR_CALLS: NavItem = { href: "/advisor/calls", label: "Calls", icon: Phone, hint: "Transcripts to actions" };
+const ADVISOR_CALLS: NavItem = { href: "/advisor/calls", label: "Calls", icon: Phone, hint: "Call notes and to-dos" };
 const ADVISOR_SECTIONS: NavSection[] = [{ label: "Advisor", items: [ADVISOR_WORK, ADVISOR_CALLS] }, { items: [SETTINGS] }];
 
 export function sectionsForRole(role: Role): NavSection[] {

@@ -106,7 +106,7 @@ function renderHtml(note: LibraryNote): string {
         ${linkBlock}
         <tr><td style="padding:8px 24px 28px 24px;">
           <div style="font-family:'Plus Jakarta Sans',ui-sans-serif,system-ui,sans-serif;font-size:12px;line-height:1.6;color:${BONE_DIM};opacity:0.85;">
-            You are getting this because you are with Wild Wanderers or you asked for the weekly trail note.
+            You are getting this because you are with Wild Wanderers or you asked for the weekly email.
             Read more at <a href="${escape(note.libraryUrl)}" style="color:${BONE_DIM};">the Trailhead Library</a>, or reply to stop.
           </div>
         </td></tr>
@@ -131,7 +131,7 @@ function renderText(note: LibraryNote): string {
   }
   lines.push("");
   lines.push(`More at the Trailhead Library: ${note.libraryUrl}`);
-  lines.push("Reply to stop the weekly note.");
+  lines.push("Reply to stop the weekly email.");
   return lines.join("\n");
 }
 

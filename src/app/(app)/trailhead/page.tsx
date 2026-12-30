@@ -23,18 +23,18 @@ export default async function TrailheadPage() {
         <div className="relative z-10">
           <p className="eyebrow text-bone/55">Trailhead Library</p>
           <h1 className="mt-1.5 font-[family-name:var(--font-display)] text-[26px] leading-tight text-bone">
-            Notes from the trail
+            Short reads and a weekly challenge
           </h1>
           <p className="mt-1.5 max-w-md text-[14px] leading-[1.5] text-bone/80">
-            Short reads, links, and the weekly challenge. New notes land as Gabe posts them.
+            New posts show up here when Gabe adds them.
           </p>
         </div>
       </div>
 
       {posts.length === 0 ? (
-        <EmptyState title="The first notes are on the way">
+        <EmptyState title="No posts yet">
           The Trailhead Library is where Gabe shares reads, links, and a weekly challenge.
-          Check back soon, the first ones post here.
+          Check back soon.
         </EmptyState>
       ) : (
         <TrailheadFeed

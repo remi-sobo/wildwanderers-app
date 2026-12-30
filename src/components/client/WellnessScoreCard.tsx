@@ -85,9 +85,8 @@ export function WellnessScoreCard({ score }: { score: WellnessScore | null }) {
           </h2>
         </div>
         <p className="mt-4 text-[14px] leading-[1.55] text-[color:var(--color-text-muted)]">
-          Your score builds as you log. Check off a habit, log a workout, or add
-          some movement, and it starts to fill in. It is a picture of your
-          progress, moving in your direction.
+          You don&apos;t have a score yet. Check off a habit, log a workout, or add some
+          movement to get one.
         </p>
       </section>
     );
@@ -112,11 +111,11 @@ export function WellnessScoreCard({ score }: { score: WellnessScore | null }) {
         <div className="text-center sm:text-left">
           <p className="eyebrow text-bark">Your wellness score</p>
           <h2 className="mt-1.5 font-[family-name:var(--font-display)] text-[22px] leading-tight text-forest-deep">
-            You are moving in your direction.
+            Based on what you&apos;ve logged.
           </h2>
           <p className="mt-1.5 max-w-sm text-[13px] leading-[1.5] text-[color:var(--color-text-muted)]">
-            A progress number from your training, movement, and habits. It is a
-            motivating signal, not a health or medical assessment.
+            This number comes from your training, movement, and habits. It is here to
+            keep you motivated. It is not a health or medical assessment.
           </p>
         </div>
       </div>

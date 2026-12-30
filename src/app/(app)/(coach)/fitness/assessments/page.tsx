@@ -20,10 +20,10 @@ export default async function AssessmentsPage() {
           Assessment tests
         </h1>
         <p className="mt-1 max-w-2xl text-[14px] leading-[1.55] text-[color:var(--color-text-muted)]">
-          The shared catalog behind every client&apos;s longevity profile and the
-          boys&apos; earned experiences. Bands are simple starting points you set and
-          tune, not medical thresholds. Edit them freely; a test with no bands
-          simply shows no band until you set one.
+          These are the tests used in every client&apos;s longevity profile and in the
+          boys&apos; experiences. You set the bands, and you can change them any time.
+          They are starting points, not medical limits. A test shows no band until you
+          set one.
         </p>
       </div>
 
